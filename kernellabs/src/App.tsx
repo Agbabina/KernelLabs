@@ -617,7 +617,7 @@ export default function App() {
     <PagesContext.Provider value={pages}>
     <div className="app">
       <aside>
-        <p className="brand">KernelLabs</p>
+        <p className="brand">Vord</p>
         <button className="action" onClick={() => setPalette(true)}>Search <kbd>Ctrl K</kbd></button>
         <button className="action" onClick={() => create(null)}>New page <kbd>Ctrl N</kbd></button>
         <button className="action" onClick={addDatabase}>New database</button>

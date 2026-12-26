@@ -1,4 +1,4 @@
-# KernelLabs
+# Vord
 
 Maths, code and chemistry at the core.
 
