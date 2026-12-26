@@ -43,3 +43,11 @@ test('AI markdown becomes lists, to-dos and maths', () => {
   expect(blocks.map((block) => block.type)).toEqual(['bulletList', 'taskList'])
   expect(blocks[1].content![0].content![0].content![1]).toEqual({ type: 'inlineMath', attrs: { latex: 'x^2' } })
 })
+
+test('AI tables become real tables with maths kept in one cell', () => {
+  const [table] = textToBlocks('| Goal | Why it matters |\n|---|---:|\n| **Solve** $|x|$ | exams |')
+  expect(table.type).toBe('table')
+  expect(table.content).toHaveLength(2)
+  expect(table.content![1].content).toHaveLength(2)
+  expect(table.content![1].content![0].content![0].content!.at(-1)).toEqual({ type: 'inlineMath', attrs: { latex: '|x|' } })
+})

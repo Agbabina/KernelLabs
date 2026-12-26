@@ -104,6 +104,14 @@ export function Editor({ pageId, content, onChange }: Props) {
     setChatText('')
   }
 
+  const [inTable, setInTable] = useState(false)
+  useEffect(() => {
+    if (!editor) return
+    const check = () => setInTable(editor.isActive('table'))
+    editor.on('selectionUpdate', check)
+    return () => { editor.off('selectionUpdate', check) }
+  }, [editor])
+
   // Leaving an equation selected would let the next keystroke replace it.
   function moveAfter(pos: number) {
     editor?.chain().command(({ tr }) => {
@@ -183,6 +191,13 @@ export function Editor({ pageId, content, onChange }: Props) {
         </select>
         <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
       </div>
+      {inTable && (
+        <div className="table-tools" role="toolbar" aria-label="Table">
+          {([['+ Row', 'addRowAfter'], ['+ Column', 'addColumnAfter'], ['Delete row', 'deleteRow'], ['Delete column', 'deleteColumn'], ['Delete table', 'deleteTable']] as const).map(([label, command]) => (
+            <button key={command} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus()[command]().run()}>{label}</button>
+          ))}
+        </div>
+      )}
       <div className="editor-wrap" ref={setWrap} {...dropHandlers(editor)}>
         <EditorContent editor={editor} className="editor" />
         {editor && <BlockHandle editor={editor} wrap={wrap} />}

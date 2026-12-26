@@ -38,6 +38,20 @@ export function renderMarkdown(markdown: string): ReactNode[] {
     const line = lines[index]
     if (!line.trim()) { index++; continue }
 
+    if (line.includes('|') && /^[\s|:-]*--[\s|:-]*$/.test(lines[index + 1] ?? '') && lines[index + 1].includes('|')) {
+      const split = (row: string) => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim())
+      const head = split(line)
+      const body: string[][] = []
+      index += 2
+      while (index < lines.length && lines[index].includes('|')) body.push(split(lines[index++]))
+      blocks.push(
+        <table key={`table-${index}`}>
+          <thead><tr>{head.map((cell, n) => <th key={n}>{renderInline(cell, `th-${index}-${n}`)}</th>)}</tr></thead>
+          <tbody>{body.map((row, r) => <tr key={r}>{head.map((_, n) => <td key={n}>{renderInline(row[n] ?? '', `td-${index}-${r}-${n}`)}</td>)}</tr>)}</tbody>
+        </table>,
+      )
+      continue
+    }
     const displayLine = line.trim().match(/^\$\$([\s\S]+)\$\$$/)
     if (displayLine) {
       blocks.push(mathNode(displayLine[1], true, blocks.length))

@@ -1,14 +1,22 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import { useContext } from 'react'
+import { textToBlocks } from '../editor/aiText'
 import { PagesContext } from '../editor/pages'
 import { renderMarkdown } from './Markdown'
 
-function PipelineResultView({ node, deleteNode }: NodeViewProps) {
+function PipelineResultView({ node, deleteNode, editor, getPos }: NodeViewProps) {
   const pages = useContext(PagesContext)
   const { cardId, title, markdown, targetNoteId, targetNoteTitle } = node.attrs
   const cardExists = pages.hasPipelineCard(cardId)
   const currentTargetTitle = pages.list().find((page) => page.id === targetNoteId)?.title ?? targetNoteTitle
+
+  function makeEditable() {
+    const from = getPos()
+    const blocks = textToBlocks(markdown ?? '', pages.list())
+    if (from === undefined || !blocks.length) return
+    editor.chain().focus().insertContentAt({ from, to: from + node.nodeSize }, blocks).run()
+  }
 
   return (
     <NodeViewWrapper className="pipeline-result" contentEditable={false}>
@@ -28,6 +36,7 @@ function PipelineResultView({ node, deleteNode }: NodeViewProps) {
           {cardExists && <button type="button" onClick={() => pages.openPipelineCard(cardId)}>Edit prompt</button>}
           {cardExists && <button type="button" onClick={() => { void pages.runPipelineCard(cardId) }}>Run again</button>}
           {cardExists && <button type="button" onClick={() => pages.openPipelineCard(cardId)}>Open card</button>}
+          <button type="button" onClick={makeEditable}>Edit text</button>
           <button type="button" onClick={deleteNode}>Delete</button>
         </div>
       </header>

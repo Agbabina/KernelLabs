@@ -26,37 +26,78 @@ export const selectedText = (doc: PmNode, from: number, to: number) =>
   })
 
 export function inlineContent(text: string, pages: PageRef[]): JSONContent[] {
-  return text.split(/(\$[^$\n]+\$|\[\[[^\]\n]+\]\])/).filter(Boolean).map((part) => {
-    if (part.length > 2 && part.startsWith('$') && part.endsWith('$')) {
-      return { type: 'inlineMath', attrs: { latex: part.slice(1, -1) } }
+  const parts = text.split(/(\$[^$\n]+\$|\\\([^\n]+?\\\)|`[^`\n]+`|\*\*[^\n]+?\*\*|\*[^*\s][^*\n]*\*|\[\[[^\]\n]+\]\])/)
+  return parts.filter(Boolean).flatMap((part): JSONContent[] => {
+    let match: RegExpMatchArray | null
+    if ((match = part.match(/^\$([^$]+)\$$/) ?? part.match(/^\\\((.+)\\\)$/))) return [{ type: 'inlineMath', attrs: { latex: match[1] } }]
+    if ((match = part.match(/^`(.+)`$/))) return [{ type: 'text', text: match[1], marks: [{ type: 'code' }] }]
+    const styled = part.match(/^\*\*(.+)\*\*$/) ?? part.match(/^\*([^*]+)\*$/)
+    if (styled) {
+      const mark = { type: part.startsWith('**') ? 'bold' : 'italic' }
+      return inlineContent(styled[1], pages).map((node) => node.type === 'text' ? { ...node, marks: [...(node.marks ?? []), mark] } : node)
     }
     const link = part.match(/^\[\[(.+)\]\]$/)
     const page = link && pages.find((item) => item.title === link[1])
-    if (page) return { type: 'pageLink', attrs: { id: page.id, label: page.title } }
-    return { type: 'text', text: part }
+    if (page) return [{ type: 'pageLink', attrs: { id: page.id, label: page.title } }]
+    return [{ type: 'text', text: part }]
   })
 }
 
-/** Turns the AI's simple Markdown into editor blocks. */
+/** Cells of a table row. A | inside $maths$ or written as \| stays in its cell. */
+function cells(line: string): string[] {
+  const parts = line.trim().replace(/^\|/, '').replace(/\|$/, '').match(/(?:\$[^$]*\$|\\.|[^|$\\]|\$)*(?:\||$)/g) ?? []
+  if (parts[parts.length - 1] === '') parts.pop()
+  return parts.map((part) => part.replace(/\|$/, '').replace(/\\\|/g, '|').trim())
+}
+
+const isDivider = (line = '') => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line) && line.includes('|')
+
+/** Turns the AI's Markdown into real, editable editor blocks. */
 export function textToBlocks(text: string, pages: PageRef[] = []): JSONContent[] {
   const blocks: JSONContent[] = []
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const paragraph = (value: string): JSONContent => ({ type: 'paragraph', content: inlineContent(value, pages) })
   const listItem = (list: string, item: JSONContent) => {
     const previous = blocks[blocks.length - 1]
     if (previous?.type === list) previous.content!.push(item)
     else blocks.push({ type: list, content: [item] })
   }
-  for (const raw of text.replace(/\*\*(.+?)\*\*/g, '$1').split('\n')) {
-    const line = raw.trim()
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
     let match: RegExpMatchArray | null
     if (!line) continue
-    if ((match = line.match(/^\$\$(.+)\$\$$/))) blocks.push({ type: 'blockMath', attrs: { latex: match[1] } })
-    else if ((match = line.match(/^[-*] \[([ xX])\] (.+)$/))) {
+    if (line.startsWith('```')) {
+      const code: string[] = []
+      while (++i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i])
+      blocks.push({ type: 'codeBlock', attrs: { language: line.slice(3).trim() || null }, content: code.join('\n') ? [{ type: 'text', text: code.join('\n') }] : [] })
+    } else if (line === '$$' || line === '\\[') {
+      const maths: string[] = []
+      while (++i < lines.length && lines[i].trim() !== (line === '$$' ? '$$' : '\\]')) maths.push(lines[i])
+      blocks.push({ type: 'blockMath', attrs: { latex: maths.join('\n').trim() } })
+    } else if (line.includes('|') && isDivider(lines[i + 1])) {
+      const head = cells(line)
+      const row = (values: string[], type: string): JSONContent => ({
+        type: 'tableRow',
+        content: head.map((_, n) => ({ type, content: [paragraph(values[n] ?? '')] })),
+      })
+      const rows = [row(head, 'tableHeader')]
+      i++
+      while (lines[i + 1]?.includes('|') && lines[i + 1].trim()) rows.push(row(cells(lines[++i]), 'tableCell'))
+      blocks.push({ type: 'table', content: rows })
+    } else if ((match = line.match(/^\$\$(.+)\$\$$/) ?? line.match(/^\\\[(.+)\\\]$/))) {
+      blocks.push({ type: 'blockMath', attrs: { latex: match[1] } })
+    } else if (/^(-{3,}|\*{3,})$/.test(line)) {
+      blocks.push({ type: 'horizontalRule' })
+    } else if ((match = line.match(/^[-*+] \[([ xX])\] (.+)$/))) {
       listItem('taskList', { type: 'taskItem', attrs: { checked: match[1] !== ' ' }, content: [paragraph(match[2])] })
-    } else if ((match = line.match(/^[-*•] (.+)$/))) listItem('bulletList', { type: 'listItem', content: [paragraph(match[1])] })
+    } else if ((match = line.match(/^[-*+•] (.+)$/))) listItem('bulletList', { type: 'listItem', content: [paragraph(match[1])] })
     else if ((match = line.match(/^\d+[.)] (.+)$/))) listItem('orderedList', { type: 'listItem', content: [paragraph(match[1])] })
-    else if ((match = line.match(/^(#{1,3}) (.+)$/))) {
-      blocks.push({ type: 'heading', attrs: { level: match[1].length }, content: inlineContent(match[2], pages) })
+    else if ((match = line.match(/^(#{1,6}) (.+)$/))) {
+      blocks.push({ type: 'heading', attrs: { level: Math.min(match[1].length, 3) }, content: inlineContent(match[2], pages) })
+    } else if ((match = line.match(/^> ?(.*)$/))) {
+      const previous = blocks[blocks.length - 1]
+      if (previous?.type === 'blockquote') previous.content!.push(paragraph(match[1]))
+      else blocks.push({ type: 'blockquote', content: [paragraph(match[1])] })
     } else blocks.push(paragraph(line))
   }
   return blocks
