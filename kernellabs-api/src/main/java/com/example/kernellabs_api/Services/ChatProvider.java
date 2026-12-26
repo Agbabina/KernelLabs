@@ -12,14 +12,18 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
+/** Talks to any service that accepts OpenAI-style chat requests. Gemini is the default. */
 @Service
-public class OpenRouterProvider implements IAiProvider {
+public class ChatProvider implements IAiProvider {
+    private final String url;
     private final String apiKey;
     private final String model;
     private final RestClient client;
 
-    public OpenRouterProvider(@Value("${openrouter.api-key:}") String apiKey,
-                              @Value("${openrouter.model:openrouter/free}") String model) {
+    public ChatProvider(@Value("${ai.url}") String url,
+                        @Value("${ai.api-key:}") String apiKey,
+                        @Value("${ai.model}") String model) {
+        this.url = url;
         this.apiKey = apiKey;
         this.model = model;
         var http = HttpClient.newBuilder()
@@ -33,7 +37,7 @@ public class OpenRouterProvider implements IAiProvider {
     @Override
     public String complete(String systemPrompt, String userPrompt) {
         if (apiKey.isBlank()) {
-            throw new IllegalStateException("OPENROUTER_API_KEY is not set");
+            throw new IllegalStateException("AI key is not set. Set GEMINI_API_KEY and restart the backend.");
         }
         var body = Map.of(
                 "model", model,
@@ -44,7 +48,7 @@ public class OpenRouterProvider implements IAiProvider {
         Map<?, ?> reply;
         try {
             reply = client.post()
-                .uri("https://openrouter.ai/api/v1/chat/completions")
+                .uri(url)
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Accept-Encoding", "identity")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -52,9 +56,9 @@ public class OpenRouterProvider implements IAiProvider {
                 .retrieve()
                 .body(Map.class);
         } catch (HttpClientErrorException.TooManyRequests e) {
-            throw new IllegalStateException("OpenRouter rate limit reached. The free model daily quota is exhausted; wait for its reset or configure a model with available credits.");
+            throw new IllegalStateException("AI rate limit reached. Wait a minute and retry; if it continues, today's free quota is used up.");
         } catch (HttpClientErrorException e) {
-            throw new IllegalStateException("OpenRouter rejected the request (HTTP " + e.getStatusCode().value() + "). Check the model and API account.");
+            throw new IllegalStateException("AI request rejected (HTTP " + e.getStatusCode().value() + "). Check the API key and model name.");
         }
 
         if (reply != null && reply.get("choices") instanceof List<?> choices && !choices.isEmpty()
@@ -63,6 +67,6 @@ public class OpenRouterProvider implements IAiProvider {
                 && message.get("content") instanceof String content) {
             return content;
         }
-        throw new IllegalStateException("Unexpected reply from OpenRouter");
+        throw new IllegalStateException("Unexpected reply from the AI service");
     }
 }

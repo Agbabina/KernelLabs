@@ -2,6 +2,7 @@ spring:
   application:
     name: kernellabs-api
 
-openrouter:
-  api-key: ${OPENROUTER_API_KEY:}
-  model: nvidia/nemotron-3.5-lightning:free
+ai:
+  url: ${AI_URL:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
+  api-key: ${GEMINI_API_KEY:}
+  model: ${AI_MODEL:gemini-3.8-flash}

@@ -172,7 +172,7 @@ public class AiPromptService {
             output = provider.complete(systemFor(request.action(), request.studyLevel()), message.toString());
         } catch (IllegalStateException e) {
             String messageText = e.getMessage();
-            if (messageText != null && (messageText.equals("OPENROUTER_API_KEY is not set") || messageText.startsWith("OpenRouter "))) {
+            if (messageText != null && messageText.startsWith("AI ")) {
                 throw error(HttpStatus.BAD_GATEWAY, messageText);
             }
             throw error(HttpStatus.BAD_GATEWAY, "AI provider failed");
