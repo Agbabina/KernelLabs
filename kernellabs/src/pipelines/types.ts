@@ -1,4 +1,4 @@
-export type PipelineCardType = 'ask' | 'insert'
+export type PipelineCardType = 'ask' | 'insert' | 'create' | 'note'
 export type PipelineCardStatus = 'idle' | 'running' | 'success' | 'error'
 export type PipelineStudyLevel = 'beginner' | 'intermediate' | 'university' | 'expert'
 export type PipelineAction =
@@ -69,7 +69,7 @@ export function normalizePipeline(value: unknown): PipelineData {
     ? candidate.cards.filter((card): card is PipelineCard =>
       Boolean(card && typeof card === 'object' &&
         typeof card.id === 'string' &&
-        (card.type === 'ask' || card.type === 'insert') &&
+        ['ask', 'insert', 'create', 'note'].includes(card.type) &&
         typeof card.x === 'number' &&
         typeof card.y === 'number' &&
         typeof card.title === 'string' &&

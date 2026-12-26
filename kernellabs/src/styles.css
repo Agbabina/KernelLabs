@@ -1032,3 +1032,5 @@ transition-duration: 0.01ms !important;
 scroll-behavior: auto !important;
 }
 }
+.pipeline-prompt input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--muted); border-radius: 6px; background: var(--bg); color: inherit; font: inherit; font-size: 12px; }
+.pipeline-open-note { margin-top: 8px; padding: 4px 10px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
