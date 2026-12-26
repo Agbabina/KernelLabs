@@ -6,7 +6,7 @@
 /hs_err_pid4500.log
 /hs_err_pid6040.log
 /hs_err_pid6624.log
-/kernellabs
+*.zip
 /replay_pid16448.log
 /replay_pid17044.log
 /replay_pid1796.log
