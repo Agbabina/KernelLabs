@@ -17,6 +17,9 @@ import { PageTree } from './ui/PageTree'
 import { Palette } from './ui/Palette'
 import { QuickCapture } from './ui/QuickCapturePanel'
 import { createCapturedNote } from './ui/quickCapture'
+import { StudyView } from './ui/StudyView'
+import { STUDY_FORMAT, isStudyAction, readStudyReply, studyMarkdown, type StudyResult } from './study/outputs'
+import { addResult, loadLibrary, saveLibrary } from './study/store'
 import { PipelineCanvas } from './pipelines/PipelineCanvas'
 import { EMPTY_PIPELINE, cardInputs, resetCardAndDependents, updateCardStatus, type PipelineBoard, type PipelineData } from './pipelines/types'
 import { upsertPipelineResult } from './pipelines/results'
@@ -110,7 +113,7 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines'>('notes')
+  const [view, setView] = useState<'notes' | 'pipelines' | 'study'>('notes')
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
   const [activePipelineId, setActivePipelineId] = useState('')
@@ -291,6 +294,12 @@ export default function App() {
     setNotes((all) => all.map((item) => item.id === note.id ? activeNote : item))
   }
 
+  async function deleteRowPermanently(note: Note) {
+    setNotes((current) => current.filter((item) => item.id !== note.id))
+    await services.current?.saver.remove(note.id)
+    services.current?.search.remove(note.id)
+  }
+
   function change(content: JSONContent) {
     if (active) update({ ...active, content, title: docTitle(content), updatedAt: Date.now() }, true)
   }
@@ -324,13 +333,37 @@ export default function App() {
     setFocusedPipelineCard(null)
   }
 
+  const tasksDatabase = () => notesRef.current.find((note) => note.kind === 'database' && note.databaseType === 'tasks')
+
+  function addTodos(todos: { title: string; priority?: string; date?: string }[], source = '') {
+    const database = tasksDatabase()
+    if (!database) return
+    const existing = new Set(notesRef.current
+      .filter((note) => note.databaseId === database.id && note.properties?.sourceCardId === source && !note.deletedAt)
+      .map((note) => note.title))
+    const rows = todos.filter((todo) => !source || !existing.has(todo.title)).map((todo) => ({
+      ...blank(database.id, todo.title),
+      kind: 'database-row' as const,
+      databaseId: database.id,
+      properties: { area: 'General', status: 'Not started', priority: todo.priority ?? 'Normal', date: todo.date ?? '', sourceCardId: source },
+    }))
+    saveCapture(rows)
+    notesRef.current = [...rows, ...notesRef.current]
+  }
+
+  function keepStudyResult(cardId: string, result: StudyResult) {
+    if (result.kind === 'todos') addTodos(result.todos, cardId)
+    else saveLibrary(addResult(loadLibrary(), cardId, result))
+  }
+
   // Cards that only move notes around run by themselves once their inputs succeed.
   async function runNoteCards(pipelineId: string, sourceId: string) {
     const pipeline = pipelinesRef.current.find((item) => item.id === pipelineId)
     if (!pipeline) return
     for (const connection of pipeline.connections.filter((item) => item.source === sourceId)) {
       const next = pipeline.cards.find((item) => item.id === connection.target)
-      if ((next?.type === 'insert' || next?.type === 'create') && !cardInputs(pipeline, next.id).blockedBy.length) {
+      const automatic = next && (next.type === 'insert' || next.type === 'create' || (next.type === 'ask' && isStudyAction(next.action)))
+      if (automatic && !cardInputs(pipeline, next.id).blockedBy.length) {
         await runPipelineCard(next.id, pipelineId)
       }
     }
@@ -391,6 +424,11 @@ export default function App() {
     updatePipelineData(currentPipelineId, (pipeline) =>
       updateCardStatus(resetCardAndDependents(pipeline, cardId), cardId, 'running'))
 
+    const runningStartedAt = Date.now()
+    const keepWorkingStateVisible = async () => {
+      const remaining = 900 - (Date.now() - runningStartedAt)
+      if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining))
+    }
     try {
       if (card.type === 'ask') {
         let response: Response
@@ -399,7 +437,7 @@ export default function App() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              prompt: card.prompt,
+              prompt: isStudyAction(card.action) ? `${card.prompt}\n\n${STUDY_FORMAT[card.action]}` : card.prompt,
               inputs,
               action: card.action,
               studyLevel: card.studyLevel,
@@ -430,13 +468,21 @@ export default function App() {
           throw new Error('AI service returned an invalid response.')
         }
 
+        await keepWorkingStateVisible()
+
         const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
         if (!latestCard || latestCard.status !== 'running' ||
           latestCard.prompt !== card.prompt ||
           latestCard.action !== card.action ||
           latestCard.studyLevel !== card.studyLevel) return
+        let shown = output
+        if (isStudyAction(card.action)) {
+          const result = readStudyReply(card.action, output)
+          keepStudyResult(cardId, result)
+          shown = studyMarkdown(result)
+        }
         updatePipelineData(currentPipelineId, (pipeline) =>
-          updateCardStatus(pipeline, cardId, 'success', undefined, output))
+          updateCardStatus(pipeline, cardId, 'success', undefined, shown))
         await runNoteCards(currentPipelineId, cardId)
       } else if (card.type === 'create') {
         const currentPipeline = pipelinesRef.current.find((item) => item.id === currentPipelineId)
@@ -493,6 +539,7 @@ export default function App() {
           updateCardStatus(pipeline, cardId, 'success', undefined, markdown))
       }
     } catch (runError) {
+      await keepWorkingStateVisible()
       const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
       if (!latestCard || latestCard.status !== 'running') return
       const message = runError instanceof Error ? runError.message : 'The pipeline step failed.'
@@ -575,6 +622,7 @@ export default function App() {
         <button className="action" onClick={() => create(null)}>New page <kbd>Ctrl N</kbd></button>
         <button className="action" onClick={addDatabase}>New database</button>
         <button className="action" aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}>Pipelines</button>
+        <button className="action" aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}>Study</button>
         <p className="section">Pages</p>
         <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
         <section className="appearance" aria-label="Appearance settings">
@@ -603,7 +651,14 @@ export default function App() {
       </aside>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
-        {view === 'pipelines' ? (
+        {view === 'study' ? (
+          <StudyView
+            todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
+            onUpdate={update}
+            onAddTodo={(title) => addTodos([{ title }])}
+            onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); setView('notes') } }}
+          />
+        ) : view === 'pipelines' ? (
           <>
             <div className="pipeline-page-header">
               <div>
@@ -657,6 +712,7 @@ export default function App() {
             onAddRow={() => addRow(active.id, false)}
             onTrashRow={trashRow}
             onRestoreRow={restoreRow}
+            onDeleteRow={deleteRowPermanently}
             onAddProperty={(property) => update({
               ...active,
               databaseProperties: [...(active.databaseProperties ?? TASK_PROPERTIES), property],
@@ -671,7 +727,7 @@ export default function App() {
             <Editor key={active.id} pageId={active.id} content={active.content} onChange={change} />
           </>
         ) : null}
-        {active?.taggedNoteId && (
+        {view === 'notes' && active?.taggedNoteId && (
           <section className="note-tag-reference" aria-label="Tagged note">
             <span>Tagged to</span>
             {taggedNote
@@ -679,7 +735,7 @@ export default function App() {
               : <span>Note unavailable</span>}
           </section>
         )}
-        {backlinks.length > 0 && (
+        {view === 'notes' && backlinks.length > 0 && (
           <section className="backlinks">
             <p className="section">Linked from</p>
             {backlinks.map((n) => <button key={n.id} className="page-link" onClick={() => setActiveId(n.id)}>{n.title}</button>)}

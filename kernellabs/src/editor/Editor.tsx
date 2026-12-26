@@ -21,6 +21,9 @@ export function Editor({ pageId, content, onChange }: Props) {
   const [insertBlock, setInsertBlock] = useState('')
   const [focusMode, setFocusMode] = useState(false)
   const [wrap, setWrap] = useState<HTMLDivElement | null>(null)
+  const [typewriter, setTypewriter] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatText, setChatText] = useState('')
   // The editor is created once, so it reads the newest page list through a ref.
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
@@ -53,10 +56,17 @@ export function Editor({ pageId, content, onChange }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Focus mode hides the rest of the app and keeps the current line mid-screen.
+  // Focus mode hides the rest of the app.
   useEffect(() => {
-    if (!focusMode || !editor) return
+    if (!focusMode) return
     document.documentElement.dataset.focus = 'true'
+    return () => { delete document.documentElement.dataset.focus }
+  }, [focusMode])
+
+  // Typewriter mode keeps the current line mid-screen.
+  useEffect(() => {
+    if (!typewriter || !editor) return
+    document.documentElement.dataset.typewriter = 'true'
     const centre = () => {
       const top = editor.view.coordsAtPos(editor.state.selection.head).top
       editor.view.dom.closest('main')?.scrollBy({ top: top - window.innerHeight / 2 })
@@ -64,11 +74,17 @@ export function Editor({ pageId, content, onChange }: Props) {
     editor.on('selectionUpdate', centre)
     editor.on('update', centre)
     return () => {
-      delete document.documentElement.dataset.focus
+      delete document.documentElement.dataset.typewriter
       editor.off('selectionUpdate', centre)
       editor.off('update', centre)
     }
-  }, [focusMode, editor])
+  }, [typewriter, editor])
+
+  function askChat() {
+    if (!editor || !chatText.trim()) return
+    editor.chain().focus().insertContent(`\n> **Note chat:** ${chatText.trim()}\n`).run()
+    setChatText('')
+  }
 
   // Leaving an equation selected would let the next keystroke replace it.
   function moveAfter(pos: number) {
@@ -132,6 +148,8 @@ export function Editor({ pageId, content, onChange }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
+        <button type="button" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>Typewriter</button>
+        <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
         <select
           aria-label="Insert block"
           title="Insert a problem or callout"
@@ -153,6 +171,7 @@ export function Editor({ pageId, content, onChange }: Props) {
         {editor && <AiMenu editor={editor} pages={() => pages.current.list()} />}
         <HoverCard wrap={wrap} pages={() => pages.current} />
       </div>
+      {chatOpen && <div className="note-chat" aria-label="Chat with note"><strong>Chat with this note</strong><p>Offline chat adds your thought as a quoted note.</p><div><input value={chatText} onChange={(event) => setChatText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') askChat() }} placeholder="Ask or add a thought…" /><button type="button" onClick={askChat}>Add</button></div></div>}
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
     </>
   )

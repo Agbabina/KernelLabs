@@ -66,3 +66,9 @@ test('records running, success, and error states with output and message', () =>
   const error = updateCardStatus(success, 'first', 'error', 'AI unavailable')
   expect(error.cards[0]).toMatchObject({ status: 'error', error: 'AI unavailable' })
 })
+
+test('a live canvas keeps running cards, loading a saved one does not', () => {
+  const data = { cards: [{ id: 'a', type: 'ask', x: 0, y: 0, title: '', prompt: '', targetNoteId: null, output: '', status: 'running' }], connections: [] }
+  expect(normalizePipeline(data, true).cards[0].status).toBe('running')
+  expect(normalizePipeline(data).cards[0].status).toBe('idle')
+})

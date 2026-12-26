@@ -62,3 +62,36 @@ export function parseExam(reply: string): Exam {
     }),
   }
 }
+
+export type QuizQuestion = { question: string; options: string[]; answer: number; explanation: string }
+export type Quiz = { title: string; questions: QuizQuestion[] }
+export type Todo = { title: string; priority: 'Low' | 'Normal' | 'High' | 'Urgent'; date?: string }
+
+export function parseQuiz(reply: string): Quiz {
+  const { title, questions } = readJson(reply)
+  if (!Array.isArray(questions) || questions.length === 0) throw new Error('No questions in the reply')
+  return {
+    title: isText(title) ? title : 'Untitled quiz',
+    questions: questions.map((q) => {
+      const options: unknown[] = Array.isArray(q?.options) ? q.options : []
+      if (!isText(q?.question) || options.length < 2 || !options.every(isText) ||
+        !Number.isInteger(q.answer) || q.answer < 0 || q.answer >= options.length) {
+        throw new Error('A quiz question is incomplete')
+      }
+      return { question: q.question, options: options as string[], answer: q.answer, explanation: isText(q.explanation) ? q.explanation : '' }
+    }),
+  }
+}
+
+export function parseTodos(reply: string): Todo[] {
+  const { todos } = readJson(reply)
+  if (!Array.isArray(todos) || todos.length === 0) throw new Error('No to-dos in the reply')
+  return todos.map((t) => {
+    if (!isText(t?.title)) throw new Error('A to-do is incomplete')
+    return {
+      title: t.title,
+      priority: ['Low', 'Normal', 'High', 'Urgent'].includes(t.priority) ? t.priority : 'Normal',
+      date: /^\d{4}-\d{2}-\d{2}$/.test(t.date ?? '') ? t.date : undefined,
+    }
+  })
+}

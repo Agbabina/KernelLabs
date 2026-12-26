@@ -15,6 +15,12 @@ export type PipelineAction =
   | 'generate-title'
   | 'examination-questions'
   | 'mock-exam'
+  | 'cbt-exam'
+  | 'quiz'
+  | 'flashcards-json'
+  | 'quiz-json'
+  | 'exam-json'
+  | 'todo-json'
   | 'marking-scheme'
   | 'flashcards'
   | 'study-questions'
@@ -62,7 +68,8 @@ export interface PipelineBoard extends PipelineData {
 
 export const EMPTY_PIPELINE: PipelineData = { cards: [], connections: [] }
 
-export function normalizePipeline(value: unknown): PipelineData {
+/** Saved runs can never finish, so loading resets them; a live canvas keeps them. */
+export function normalizePipeline(value: unknown, keepRunning = false): PipelineData {
   if (!value || typeof value !== 'object') return EMPTY_PIPELINE
   const candidate = value as Partial<PipelineData>
   const cards = Array.isArray(candidate.cards)
@@ -85,8 +92,8 @@ export function normalizePipeline(value: unknown): PipelineData {
       studyLevel: typeof (card as Partial<PipelineCard>).studyLevel === 'string'
         ? (card as PipelineCard).studyLevel
         : 'intermediate',
-      status: card.status === 'running' ? 'idle' as const : card.status,
-      error: card.status === 'running' ? undefined : card.error,
+      status: card.status === 'running' && !keepRunning ? 'idle' as const : card.status,
+      error: card.status === 'running' && !keepRunning ? undefined : card.error,
     }))
     : []
   const cardIds = new Set(cards.map((card) => card.id))

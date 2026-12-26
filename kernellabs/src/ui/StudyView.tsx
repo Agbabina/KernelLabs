@@ -1,0 +1,159 @@
+import { useState } from 'react'
+import { renderMarkdown } from '../pipelines/Markdown'
+import { dueCards } from '../study/review'
+import { loadLibrary, rateCard, saveLibrary, type Library, type SavedCard, type SavedExam, type SavedQuiz } from '../study/store'
+import type { Note } from '../storage/types'
+
+const TABS = ['Flashcards', 'Quizzes', 'Exams', 'To-dos'] as const
+
+interface Props {
+  todos: Note[]
+  onUpdate: (note: Note) => void
+  onAddTodo: (title: string) => void
+  onOpenTasks: () => void
+}
+
+export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks }: Props) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Flashcards')
+  const [library, setLibrary] = useState(loadLibrary)
+  const change = (next: Library) => { saveLibrary(next); setLibrary(next) }
+
+  return (
+    <div className="study-view">
+      <h1>Study</h1>
+      <nav className="plan-tabs" aria-label="Study view">
+        {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+      </nav>
+      {tab === 'Flashcards' && <Flashcards library={library} onChange={change} />}
+      {tab === 'Quizzes' && (library.quizzes.length
+        ? library.quizzes.map((quiz) => (
+          <QuizRunner key={quiz.id} quiz={quiz} onScore={(score) => change({ ...library, quizzes: library.quizzes.map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />
+        ))
+        : <p className="study-empty">No quizzes yet. Run a Quiz card in Pipelines.</p>)}
+      {tab === 'Exams' && (library.exams.length
+        ? library.exams.map((exam) => <ExamPaper key={exam.id} exam={exam} />)
+        : <p className="study-empty">No exams yet. Run a Practice Exam card in Pipelines.</p>)}
+      {tab === 'To-dos' && <Todos todos={todos} onUpdate={onUpdate} onAddTodo={onAddTodo} onOpenTasks={onOpenTasks} />}
+    </div>
+  )
+}
+
+function Flashcards({ library, onChange }: { library: Library; onChange: (next: Library) => void }) {
+  const [query, setQuery] = useState('')
+  const [reviewing, setReviewing] = useState(false)
+  const [shown, setShown] = useState(false)
+  const words = query.trim().toLowerCase()
+  const matches = library.cards.filter((card) => `${card.front} ${card.back} ${card.topic}`.toLowerCase().includes(words))
+  const due = dueCards<SavedCard>(matches, Date.now())
+  const current = due[0]
+
+  if (!library.cards.length) return <p className="study-empty">No flashcards yet. Run a Flashcards card in Pipelines.</p>
+  return (
+    <>
+      <div className="plan-toolbar">
+        <input aria-label="Search flashcards" placeholder="Search flashcards…" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <button type="button" onClick={() => { setReviewing(!reviewing); setShown(false) }}>{reviewing ? 'Show all' : `Review (${due.length} due)`}</button>
+      </div>
+      {reviewing ? (current ? (
+        <div className="study-card study-review">
+          <small>{current.topic}</small>
+          <div>{renderMarkdown(current.front)}</div>
+          {shown ? (
+            <>
+              <hr />
+              <div>{renderMarkdown(current.back)}</div>
+              <div className="plan-toolbar">
+                {(['again', 'hard', 'good'] as const).map((rating) => (
+                  <button key={rating} type="button" onClick={() => { onChange(rateCard(library, current.id, rating)); setShown(false) }}>{rating[0].toUpperCase() + rating.slice(1)}</button>
+                ))}
+              </div>
+            </>
+          ) : <button type="button" onClick={() => setShown(true)}>Show answer</button>}
+        </div>
+      ) : <p className="study-empty">Nothing due. Come back later.</p>) : (
+        <div className="study-grid">
+          {matches.map((card) => (
+            <details key={card.id} className="study-card">
+              <summary>{renderMarkdown(card.front)}</summary>
+              {renderMarkdown(card.back)}
+              <small>{card.topic}</small>
+              <button type="button" onClick={() => onChange({ ...library, cards: library.cards.filter((item) => item.id !== card.id) })}>Delete</button>
+            </details>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function QuizRunner({ quiz, onScore }: { quiz: SavedQuiz; onScore: (score: number) => void }) {
+  const [answers, setAnswers] = useState<Record<number, number>>({})
+  const [checked, setChecked] = useState(false)
+  const score = quiz.questions.filter((q, i) => answers[i] === q.answer).length
+  return (
+    <details className="study-card">
+      <summary>{quiz.title} · {quiz.questions.length} questions{quiz.best !== undefined && ` · best ${quiz.best}`}</summary>
+      {quiz.questions.map((q, i) => (
+        <fieldset key={i} disabled={checked}>
+          <legend>{renderMarkdown(q.question)}</legend>
+          {q.options.map((option, n) => (
+            <label key={n} className={checked && n === q.answer ? 'study-right' : checked && n === answers[i] ? 'study-wrong' : ''}>
+              <input type="radio" name={`${quiz.id}-${i}`} checked={answers[i] === n} onChange={() => setAnswers({ ...answers, [i]: n })} />
+              {renderMarkdown(option)}
+            </label>
+          ))}
+          {checked && q.explanation && <div className="study-empty">{renderMarkdown(q.explanation)}</div>}
+        </fieldset>
+      ))}
+      <div className="plan-toolbar">
+        {checked
+          ? <><strong>{score} / {quiz.questions.length}</strong><button type="button" onClick={() => { setAnswers({}); setChecked(false) }}>Try again</button></>
+          : <button type="button" onClick={() => { setChecked(true); onScore(score) }}>Check answers</button>}
+      </div>
+    </details>
+  )
+}
+
+function ExamPaper({ exam }: { exam: SavedExam }) {
+  const [marking, setMarking] = useState(false)
+  const total = exam.questions.reduce((sum, q) => sum + q.marks, 0)
+  return (
+    <details className="study-card">
+      <summary>{exam.title} · {total} marks</summary>
+      {exam.questions.map((q, i) => (
+        <section key={i}>
+          <strong>{i + 1}. ({q.marks} marks, {q.difficulty})</strong>
+          {renderMarkdown(q.question)}
+          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} />
+          {marking && <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>}
+        </section>
+      ))}
+      <div className="plan-toolbar"><button type="button" onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button></div>
+    </details>
+  )
+}
+
+function Todos({ todos, onUpdate, onAddTodo, onOpenTasks }: Props) {
+  const [title, setTitle] = useState('')
+  return (
+    <>
+      <form className="plan-toolbar" onSubmit={(event) => { event.preventDefault(); if (title.trim()) onAddTodo(title.trim()); setTitle('') }}>
+        <input aria-label="New to-do" placeholder="Add a to-do…" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <button type="submit">Add</button>
+        <button type="button" onClick={onOpenTasks}>Board and calendar</button>
+      </form>
+      {todos.map((todo) => (
+        <label key={todo.id} className="study-todo">
+          <input
+            type="checkbox"
+            checked={todo.properties?.status === 'Done'}
+            onChange={(event) => onUpdate({ ...todo, properties: { ...todo.properties, status: event.target.checked ? 'Done' : 'Not started' }, updatedAt: Date.now() })}
+          />
+          <span>{todo.title}</span>
+          <small>{[todo.properties?.priority, todo.properties?.date].filter(Boolean).join(' · ')}</small>
+        </label>
+      ))}
+      {!todos.length && <p className="study-empty">No to-dos yet.</p>}
+    </>
+  )
+}

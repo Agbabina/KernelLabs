@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
@@ -40,7 +41,9 @@ public class OpenRouterProvider implements IAiProvider {
                         Map.of("role", "system", "content", systemPrompt),
                         Map.of("role", "user", "content", userPrompt)));
 
-        Map<?, ?> reply = client.post()
+        Map<?, ?> reply;
+        try {
+            reply = client.post()
                 .uri("https://openrouter.ai/api/v1/chat/completions")
                 .header("Authorization", "Bearer " + apiKey)
                 .header("Accept-Encoding", "identity")
@@ -48,6 +51,11 @@ public class OpenRouterProvider implements IAiProvider {
                 .body(body)
                 .retrieve()
                 .body(Map.class);
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            throw new IllegalStateException("OpenRouter rate limit reached. The free model daily quota is exhausted; wait for its reset or configure a model with available credits.");
+        } catch (HttpClientErrorException e) {
+            throw new IllegalStateException("OpenRouter rejected the request (HTTP " + e.getStatusCode().value() + "). Check the model and API account.");
+        }
 
         if (reply != null && reply.get("choices") instanceof List<?> choices && !choices.isEmpty()
                 && choices.get(0) instanceof Map<?, ?> choice

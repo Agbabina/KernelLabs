@@ -3,24 +3,25 @@ import { Fragment, type ReactNode } from 'react'
 
 const INLINE_PARTS = /(\\\[[\s\S]+?\\\]|\\\([^)]+?\\\)|\$\$[\s\S]+?\$\$|\$[^$\n]+\$|`[^`]+`|\*\*[\s\S]+?\*\*|~~[\s\S]+?~~|\*[^*]+\*)/g
 
-function mathNode(latex: string, display: boolean, key: number) {
+function mathNode(latex: string, display: boolean, key: string | number) {
   const html = katex.renderToString(latex, { throwOnError: false, displayMode: display })
   return display
     ? <div key={key} className="pipeline-math-display" dangerouslySetInnerHTML={{ __html: html }} />
     : <span key={key} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-function renderInline(text: string): ReactNode[] {
+function renderInline(text: string, keyPrefix = 'inline'): ReactNode[] {
   return text.split(INLINE_PARTS).map((part, index) => {
-    if (part.startsWith('$$') && part.endsWith('$$')) return mathNode(part.slice(2, -2), true, index)
-    if (part.startsWith('\\[') && part.endsWith('\\]')) return mathNode(part.slice(2, -2), true, index)
-    if (part.startsWith('\\(') && part.endsWith('\\)')) return mathNode(part.slice(2, -2), false, index)
-    if (part.startsWith('$') && part.endsWith('$')) return mathNode(part.slice(1, -1), false, index)
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
-    if (part.startsWith('~~') && part.endsWith('~~')) return <del key={index}>{part.slice(2, -2)}</del>
-    if (part.startsWith('*') && part.endsWith('*')) return <em key={index}>{part.slice(1, -1)}</em>
-    return <Fragment key={index}>{part}</Fragment>
+    const key = `${keyPrefix}-${index}`
+    if (part.startsWith('$$') && part.endsWith('$$')) return mathNode(part.slice(2, -2), true, key)
+    if (part.startsWith('\\[') && part.endsWith('\\]')) return mathNode(part.slice(2, -2), true, key)
+    if (part.startsWith('\\(') && part.endsWith('\\)')) return mathNode(part.slice(2, -2), false, key)
+    if (part.startsWith('$') && part.endsWith('$')) return mathNode(part.slice(1, -1), false, key)
+    if (part.startsWith('`') && part.endsWith('`')) return <code key={key}>{part.slice(1, -1)}</code>
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>
+    if (part.startsWith('~~') && part.endsWith('~~')) return <del key={key}>{part.slice(2, -2)}</del>
+    if (part.startsWith('*') && part.endsWith('*')) return <em key={key}>{part.slice(1, -1)}</em>
+    return <Fragment key={key}>{part}</Fragment>
   })
 }
 
@@ -117,7 +118,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
     if (/^>\s?/.test(line)) {
       const quote: ReactNode[] = []
       while (index < lines.length && /^>\s?/.test(lines[index])) {
-        quote.push(...renderInline(lines[index].replace(/^>\s?/, '')))
+        quote.push(...renderInline(lines[index].replace(/^>\s?/, ''), `quote-${index}`))
         if (index + 1 < lines.length && /^>\s?/.test(lines[index + 1])) quote.push(<br key={`br-${index}`} />)
         index++
       }
