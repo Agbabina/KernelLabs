@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: kernellabs-api
+
+openrouter:
+  api-key: ${OPENROUTER_API_KEY:}
+  model: openrouter/free
+  timeout-seconds: ${OPENROUTER_TIMEOUT_SECONDS:120}
