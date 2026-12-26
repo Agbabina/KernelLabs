@@ -290,6 +290,12 @@ export default function App() {
     setNotes((all) => all.map((item) => item.id === note.id ? activeNote : item))
   }
 
+  async function deleteRowPermanently(note: Note) {
+    setNotes((current) => current.filter((item) => item.id !== note.id))
+    await services.current?.saver.remove(note.id)
+    services.current?.search.remove(note.id)
+  }
+
   function change(content: JSONContent) {
     if (active) update({ ...active, content, title: docTitle(content), updatedAt: Date.now() }, true)
   }
@@ -390,6 +396,11 @@ export default function App() {
     updatePipelineData(currentPipelineId, (pipeline) =>
       updateCardStatus(resetCardAndDependents(pipeline, cardId), cardId, 'running'))
 
+    const runningStartedAt = Date.now()
+    const keepWorkingStateVisible = async () => {
+      const remaining = 900 - (Date.now() - runningStartedAt)
+      if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining))
+    }
     try {
       if (card.type === 'ask') {
         let response: Response
@@ -428,6 +439,8 @@ export default function App() {
         if (typeof output !== 'string') {
           throw new Error('AI service returned an invalid response.')
         }
+
+        await keepWorkingStateVisible()
 
         const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
         if (!latestCard || latestCard.status !== 'running' ||
@@ -492,6 +505,7 @@ export default function App() {
           updateCardStatus(pipeline, cardId, 'success', undefined, markdown))
       }
     } catch (runError) {
+      await keepWorkingStateVisible()
       const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
       if (!latestCard || latestCard.status !== 'running') return
       const message = runError instanceof Error ? runError.message : 'The pipeline step failed.'
@@ -649,6 +663,7 @@ export default function App() {
             onAddRow={() => addRow(active.id, false)}
             onTrashRow={trashRow}
             onRestoreRow={restoreRow}
+            onDeleteRow={deleteRowPermanently}
             onAddProperty={(property) => update({
               ...active,
               databaseProperties: [...(active.databaseProperties ?? TASK_PROPERTIES), property],

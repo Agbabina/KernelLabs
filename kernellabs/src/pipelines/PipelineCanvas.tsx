@@ -15,7 +15,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react'
-import { useEffect, useMemo, useRef, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { PageRef } from '../editor/pages'
 import { renderMarkdown } from './Markdown'
 import {
@@ -59,6 +59,13 @@ const runLabel = { ask: 'Run', insert: 'Insert', create: 'Create note', note: 'L
 export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'data'>) {
   const blocked = Boolean(data.blockedReason)
   const running = data.status === 'running'
+  const workWords = ['Cogitating', 'Triangulating', 'Sleuthing', 'Checkmating', 'Tabulating', 'Synthesizing', 'Verifying']
+  const [workIndex, setWorkIndex] = useState(0)
+  useEffect(() => {
+    if (!running) { setWorkIndex(0); return }
+    const timer = window.setInterval(() => setWorkIndex((index) => (index + 1) % workWords.length), 1400)
+    return () => window.clearInterval(timer)
+  }, [running])
   return (
     <article
       className={`pipeline-card pipeline-card-${data.status}`}
@@ -175,7 +182,7 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
         </label>
       )}
       <div className="pipeline-card-actions">
-        <span className="pipeline-status" role="status">{statusLabel[data.status]}</span>
+        <span className="pipeline-status" role="status" aria-live="polite">{running ? `${workWords[workIndex]}…` : statusLabel[data.status]}</span>
         <button
           type="button"
           className="nodrag pipeline-card-run-button"
@@ -237,9 +244,30 @@ function createCard(
     'advanced-notes': 'Generate Content',
     'examination-questions': 'Examination Questions',
     'mock-exam': 'Mock Examination',
+    'cbt-exam': 'CBT Examination',
+    quiz: 'Quiz Mode',
     'marking-scheme': 'Marking Scheme',
     'flashcards': 'Flashcards',
-    summarize: 'Summarize',
+    'study-questions': 'Study Questions',
+    'study-tutor': 'Study Tutor',
+    'generate-checklist': 'Study Plan',
+    'generate-action-items': 'Action Items',
+    'research-assistant': 'Research Assistant',
+    summarize: 'Meeting Brief',
+  }
+  const presetPrompts: Partial<Record<CardNodeData['action'], string>> = {
+    'study-questions': 'Create WAEC/JAMB-style objective and theory questions from the source. Include answers and brief explanations.',
+    'study-tutor': 'Teach the source step by step, then give a short practice exercise with answers.',
+    'generate-checklist': 'Turn the source into a realistic study checklist ordered by priority and difficulty.',
+    'examination-questions': 'Generate exam-standard questions from the source with answers and marking guidance.',
+    'mock-exam': 'Create a timed mock examination from the source, followed by a marking scheme.',
+    'cbt-exam': 'Create a computer-based test with multiple-choice questions, four options, correct answers, and explanations.',
+    quiz: 'Create an interactive revision quiz from the source with mixed difficulty and answers.',
+    flashcards: 'Create active-recall flashcards from the source. Format each as Front and Back.',
+    summarize: 'Summarize the source into a clear meeting brief with decisions and important context.',
+    'generate-action-items': 'Extract action items from the source, including owner, deadline, priority, and next step.',
+    'research-assistant': 'Organize the source into findings, evidence, unanswered questions, and recommended follow-up research.',
+    'advanced-notes': 'Turn the source into comprehensive, structured notes with examples and key takeaways.',
   }
   return {
     id: crypto.randomUUID(),
@@ -247,7 +275,7 @@ function createCard(
     x: position.x,
     y: position.y,
     title: ask ? (presetTitles[action] ?? `Ask ${index + 1}`) : `${typeLabel[type]} ${index + 1}`,
-    prompt: '',
+    prompt: presetPrompts[action] ?? '',
     targetNoteId: null,
     output: '',
     status: 'idle',
@@ -388,14 +416,16 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
     })
   }
 
-  function addFromPalette(event: DragEvent<HTMLButtonElement>, type: PipelineCardType) {
-    event.dataTransfer.setData('application/kernellabs-pipeline-card', type)
+  function addFromPalette(event: DragEvent<HTMLButtonElement>, type: PipelineCardType, action?: CardNodeData['action']) {
+    event.dataTransfer.setData('application/kernellabs-pipeline-card', action ? `ask:${action}` : type)
     event.dataTransfer.effectAllowed = 'copy'
   }
 
   function dropCard(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     const type = event.dataTransfer.getData('application/kernellabs-pipeline-card')
+    if (type === 'note-pipeline') { addNotePipeline(); return }
+    if (type.startsWith('ask:')) { addAt('ask', flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }), type.slice(5) as CardNodeData['action']); return }
     if (type !== 'ask' && type !== 'insert' && type !== 'create' && type !== 'note') return
     addAt(type, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
   }
@@ -472,11 +502,11 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <strong>Ask</strong>
           <span>Send a prompt and connected results to AI.</span>
         </button>
-        <button type="button" onClick={addNotePipeline}>
+        <button type="button" draggable onDragStart={(event) => { event.dataTransfer.setData('application/kernellabs-pipeline-card', 'note-pipeline'); event.dataTransfer.effectAllowed = 'copy' }} onClick={addNotePipeline}>
           <strong>Content → Note</strong>
           <span>Both cards below, already connected.</span>
         </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'advanced-notes')}>
+        <button type="button" draggable onDragStart={(event) => { event.dataTransfer.setData('application/kernellabs-pipeline-card', 'ask:advanced-notes'); event.dataTransfer.effectAllowed = 'copy' }} onClick={() => addAt('ask', undefined, 'advanced-notes')}>
           <strong>Generate Content</strong>
           <span>Detailed explanations, examples, exercises, and solutions.</span>
         </button>
@@ -488,24 +518,66 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <strong>Note</strong>
           <span>Use an existing note as input for other cards.</span>
         </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'examination-questions')}>
+        <button type="button" draggable onDragStart={(event) => { event.dataTransfer.setData('application/kernellabs-pipeline-card', 'ask:examination-questions'); event.dataTransfer.effectAllowed = 'copy' }} onClick={() => addAt('ask', undefined, 'examination-questions')}>
           <strong>Examination Questions</strong>
           <span>Generate questions across multiple formats and difficulty levels.</span>
         </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'mock-exam')}>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'mock-exam')} onClick={() => addAt('ask', undefined, 'mock-exam')}>
           <strong>Mock Examination</strong>
           <span>Create a timed examination with a separate marking scheme.</span>
         </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'flashcards')}>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'cbt-exam')} onClick={() => addAt('ask', undefined, 'cbt-exam')}>
+          <strong>CBT Examination</strong>
+          <span>Generate a computer-based test with objective questions and answers.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'quiz')} onClick={() => addAt('ask', undefined, 'quiz')}>
+          <strong>Quiz Mode</strong>
+          <span>Create an interactive revision quiz with mixed difficulty.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'flashcards')} onClick={() => addAt('ask', undefined, 'flashcards')}>
           <strong>Flashcards</strong>
           <span>Generate active-recall front and back cards.</span>
+        </button>
+        <p className="pipeline-palette-section">For students</p>
+        <button type="button" onClick={() => addAt('ask', undefined, 'study-questions')}>
+          <strong>WAEC / JAMB Revision</strong>
+          <span>Generate objective and theory questions with answers and explanations.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'study-tutor')}>
+          <strong>Personal Study Tutor</strong>
+          <span>Explain connected notes step by step at the selected study level.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'generate-checklist')}>
+          <strong>Study Plan</strong>
+          <span>Turn a syllabus or goal into a practical revision checklist.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'examination-questions')}>
+          <strong>Past-question Coach</strong>
+          <span>Generate exam-style practice from a topic, note, or connected card.</span>
+        </button>
+        <p className="pipeline-palette-section">For organizations</p>
+        <button type="button" onClick={() => addAt('ask', undefined, 'summarize')}>
+          <strong>Meeting Brief</strong>
+          <span>Turn meeting notes into a concise summary with decisions and context.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'generate-action-items')}>
+          <strong>Action Items</strong>
+          <span>Extract owners, deadlines, priorities, and next steps from source text.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'research-assistant')}>
+          <strong>Research Assistant</strong>
+          <span>Organize connected material into findings, gaps, and follow-up questions.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'advanced-notes')}>
+          <strong>Report / Proposal Writer</strong>
+          <span>Build a structured report or proposal from connected notes.</span>
         </button>
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'insert')} onClick={() => addAt('insert')}>
           <strong>Insert into Note</strong>
           <span>Append connected output to a selected note.</span>
         </button>
       </aside>
-      <div className="pipeline-flow" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDrop={dropCard}>
+      <div className="pipeline-flow" onDragOverCapture={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDropCapture={dropCard}>
         <ReactFlow
           nodes={flowNodes}
           edges={flowEdges}

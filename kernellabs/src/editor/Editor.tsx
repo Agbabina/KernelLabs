@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useContext, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createEmptyProblem } from './problemData'
 import { PagesContext } from './pages'
 import { createExtensions, type MathTarget } from './extensions'
@@ -16,6 +16,11 @@ interface Props { pageId: string; content: JSONContent; onChange: (content: JSON
 export function Editor({ pageId, content, onChange }: Props) {
   const [math, setMath] = useState<MathTarget | null>(null)
   const [insertBlock, setInsertBlock] = useState('')
+  const [focusMode, setFocusMode] = useState(false)
+  const [typewriter, setTypewriter] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatText, setChatText] = useState('')
+  const [selectedText, setSelectedText] = useState('')
   // The editor is created once, so it reads the newest page list through a ref.
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
@@ -36,6 +41,33 @@ export function Editor({ pageId, content, onChange }: Props) {
       })
     },
   })
+
+  useEffect(() => {
+    if (!editor) return
+    const update = () => setSelectedText(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' '))
+    editor.on('selectionUpdate', update)
+    return () => { editor.off('selectionUpdate', update) }
+  }, [editor])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('editor-focus-mode', focusMode)
+    return () => document.documentElement.classList.remove('editor-focus-mode')
+  }, [focusMode])
+
+  function selectedAction(action: 'improve' | 'shorten' | 'duplicate') {
+    if (!editor || !selectedText) return
+    const words = selectedText.split(/\s+/)
+    const replacement = action === 'duplicate' ? `${selectedText} ${selectedText}`
+      : action === 'shorten' ? words.slice(0, Math.max(1, Math.ceil(words.length / 2))).join(' ') + '…'
+      : selectedText.replace(/\b[a-z]/g, (m) => m.toUpperCase())
+    editor.chain().focus().insertContentAt(editor.state.selection.from, replacement).run()
+  }
+
+  function askChat() {
+    if (!editor || !chatText.trim()) return
+    editor.chain().focus().insertContent(`\n> **Note chat:** ${chatText.trim()}\n`).run()
+    setChatText('')
+  }
 
   // Leaving an equation selected would let the next keystroke replace it.
   function moveAfter(pos: number) {
@@ -99,6 +131,9 @@ export function Editor({ pageId, content, onChange }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
+        <button type="button" aria-pressed={focusMode} onClick={() => setFocusMode((value) => !value)}>Focus</button>
+        <button type="button" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>Typewriter</button>
+        <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
         <select
           aria-label="Insert block"
           title="Insert a problem or callout"
@@ -114,6 +149,12 @@ export function Editor({ pageId, content, onChange }: Props) {
         </select>
       </div>
       <EditorContent editor={editor} className="editor" />
+      {selectedText && editor?.isFocused && <div className="selection-actions" role="toolbar" aria-label="Selected text actions">
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => selectedAction('improve')}>Improve</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => selectedAction('shorten')}>Shorten</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => selectedAction('duplicate')}>Duplicate</button>
+      </div>}
+      {chatOpen && <div className="note-chat" aria-label="Chat with note"><strong>Chat with this note</strong><p>Offline chat adds your thought as a quoted note.</p><div><input value={chatText} onChange={(event) => setChatText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') askChat() }} placeholder="Ask or add a thought…" /><button type="button" onClick={askChat}>Add</button></div></div>}
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
     </>
   )

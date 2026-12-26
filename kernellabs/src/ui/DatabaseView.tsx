@@ -23,6 +23,7 @@ interface Props {
   onAddRow: () => void
   onTrashRow: (note: Note) => void
   onRestoreRow: (note: Note) => void
+  onDeleteRow?: (note: Note) => void
   onAddProperty: (property: DatabaseProperty) => void
 }
 
@@ -52,7 +53,7 @@ function propertyColor(type: DatabaseProperty['type'], value: string, rowId: str
   return COLORS[colorIndex(`${rowId}:${value}`)]
 }
 
-export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onTrashRow, onRestoreRow, onAddProperty }: Props) {
+export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onTrashRow, onRestoreRow, onDeleteRow, onAddProperty }: Props) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sort, setSort] = useState<PrioritySort>('high')
@@ -164,7 +165,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                   <tr key={row.id}>
                     <td>{row.title}</td>
                     <td>{row.deletedAt ? new Date(row.deletedAt).toLocaleString() : ''}</td>
-                    <td><button className="database-row-action" type="button" onClick={() => onRestoreRow(row)}>Restore</button></td>
+                    <td><button className="database-row-action" type="button" onClick={() => onRestoreRow(row)}>Restore</button>{onDeleteRow && <button className="database-row-action database-danger" type="button" onClick={() => { if (window.confirm(`Delete “${row.title}” permanently?`)) onDeleteRow(row) }}>Delete permanently</button>}</td>
                   </tr>
                 ))}
                 {!trashedRows.length && <tr><td className="database-empty" colSpan={3}>Trash is empty.</td></tr>}

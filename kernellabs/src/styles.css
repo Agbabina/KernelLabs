@@ -26,6 +26,8 @@
 /* Manual Dark/Light Mode Overrides (toggle data-theme="dark" or "light" on <html>) */
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='dark'] { --bg: #0b1220; --side: #111c30; --text: #f4f8ff; --line: #263b5d; --hover: #172b49; --muted: #8fa8c9; --accent: #4da3ff; }
+:root[data-theme='light'] { --bg: #ffffff; --side: #f2f7ff; --text: #142238; --line: #c8dcf5; --hover: #e5f1ff; --muted: #58708f; --accent: #1769d1; }
 :root[data-font='serif'] { --editor-font: Georgia, 'Times New Roman', serif; }
 :root[data-font='mono'] { --editor-font: ui-monospace, 'Cascadia Code', monospace; }
 
@@ -385,7 +387,7 @@ main { overflow: auto; scroll-behavior: smooth; }
   transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
 }
 .pipeline-card-idle { border-color: #8b8b8b; }
-.pipeline-card-running { border-color: #e6a23c; background: #fff4c9; box-shadow: 0 0 0 2px #e6a23c33; }
+.pipeline-card-running { border-color: #f0b429; background: color-mix(in srgb, #f0b429 13%, var(--bg)); box-shadow: 0 0 0 2px color-mix(in srgb, #f0b429 35%, transparent), 0 10px 30px color-mix(in srgb, #f0b429 16%, transparent); }
 .pipeline-card-success { border-color: #36a269; }
 .pipeline-card-error { border-color: #d9534f; }
 .pipeline-card-header { display: flex; align-items: flex-start; gap: 8px; }
@@ -415,11 +417,10 @@ main { overflow: auto; scroll-behavior: smooth; }
 .pipeline-delete:hover { background: var(--hover); color: var(--text); }
 .pipeline-card-actions { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
 .pipeline-status { color: var(--muted); font-size: 12px; font-weight: 650; }
-.pipeline-card-running .pipeline-status { color: #b87916; }
+.pipeline-card-running .pipeline-status { color: #f0b429; font-weight: 800; }
 .pipeline-card-success .pipeline-status { color: #23834e; }
 .pipeline-card-error .pipeline-status { color: #c13e3a; }
-.pipeline-card-actions button {
-  padding: 5px 10px;
+.pipeline-card-actions button { min-height: 38px; padding: 9px 14px; font-weight: 700; cursor: pointer; touch-action: manipulation;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--side);
@@ -430,13 +431,14 @@ main { overflow: auto; scroll-behavior: smooth; }
 .pipeline-card-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .pipeline-card-run-button { display: inline-flex; align-items: center; gap: 6px; }
 .pipeline-card-spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid #e6a23c55;
-  border-top-color: #b87916;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #f0b42955;
+  border-top-color: #f0b429;
   border-radius: 50%;
   animation: pipeline-card-spin .7s linear infinite;
 }
+.pipeline-card-running .pipeline-card-run-button { border-color: #f0b429; color: #f0b429; min-width: 118px; justify-content: center; }
 @keyframes pipeline-card-spin { to { transform: rotate(360deg); } }
 .pipeline-card-error-message, .pipeline-card-blocked { margin: 5px 0; font-size: 11px; line-height: 1.4; }
 .pipeline-card-error-message { color: #c13e3a; }
@@ -536,6 +538,22 @@ main { overflow: auto; scroll-behavior: smooth; }
   font-family: var(--editor-font);
   animation: pageEnter 320ms var(--ease-out);
 }
+
+.selection-actions, .note-chat { position: fixed; z-index: 20; background: var(--panel, var(--bg)); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 6px; }
+.selection-actions { bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
+.selection-actions button, .note-chat button { border: 0; border-radius: 5px; padding: 6px 9px; color: var(--text); background: var(--hover); cursor: pointer; }
+.note-chat { right: 24px; bottom: 24px; width: min(340px, calc(100vw - 48px)); }
+.note-chat p { color: var(--muted); font-size: 12px; }
+.note-chat div { display: flex; gap: 6px; }
+.note-chat input { min-width: 0; flex: 1; padding: 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); }
+.pipeline-card { transition: transform .18s ease, box-shadow .18s ease; }
+.pipeline-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,.16); }
+.pipeline-card-running { animation: pipeline-pulse 1.2s ease-in-out infinite; }
+.pipeline-palette-section { margin: 18px 0 4px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+@keyframes pipeline-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent); } }
+.editor-focus-mode aside { display: none; }
+.editor-focus-mode main { max-width: 900px; margin: auto; }
+.editor-focus-mode .format-toolbar { position: sticky; top: 0; z-index: 5; }
 .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--muted);

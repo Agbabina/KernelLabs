@@ -4,4 +4,4 @@ spring:
 
 openrouter:
   api-key: ${OPENROUTER_API_KEY:}
-  model: openrouter/free
+  model: nvidia/nemotron-3.5-lightning:free

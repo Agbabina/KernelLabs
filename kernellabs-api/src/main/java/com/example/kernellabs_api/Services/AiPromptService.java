@@ -171,14 +171,12 @@ public class AiPromptService {
         try {
             output = provider.complete(systemFor(request.action(), request.studyLevel()), message.toString());
         } catch (IllegalStateException e) {
-            e.printStackTrace();
             String messageText = e.getMessage();
-            if ("OPENROUTER_API_KEY is not set".equals(messageText)) {
+            if (messageText != null && (messageText.equals("OPENROUTER_API_KEY is not set") || messageText.startsWith("OpenRouter "))) {
                 throw error(HttpStatus.BAD_GATEWAY, messageText);
             }
             throw error(HttpStatus.BAD_GATEWAY, "AI provider failed");
         } catch (RuntimeException e) {
-            e.printStackTrace();
             throw error(HttpStatus.BAD_GATEWAY, "AI provider failed");
         }
         if (output == null || output.isBlank()) {

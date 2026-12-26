@@ -15,6 +15,8 @@ export type PipelineAction =
   | 'generate-title'
   | 'examination-questions'
   | 'mock-exam'
+  | 'cbt-exam'
+  | 'quiz'
   | 'marking-scheme'
   | 'flashcards'
   | 'study-questions'
