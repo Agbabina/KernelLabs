@@ -1032,3 +1032,27 @@ transition-duration: 0.01ms !important;
 scroll-behavior: auto !important;
 }
 }
+.pipeline-prompt input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--muted); border-radius: 6px; background: var(--bg); color: inherit; font: inherit; font-size: 12px; }
+.pipeline-open-note { margin-top: 8px; padding: 4px 10px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.plan-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+.plan-tabs button, .plan-toolbar button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.plan-tabs button[aria-pressed='true'] { background: var(--hover); color: var(--text); }
+.plan-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.plan-board { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; }
+.plan-column { flex: 0 0 180px; min-height: 160px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.plan-column h3 { margin: 0 0 8px; font-size: 12px; }
+.plan-column h3 span { color: var(--muted); }
+.plan-card { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 13px; cursor: grab; }
+.plan-card select, .plan-card input { font: inherit; font-size: 11px; }
+.plan-tray { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; margin-bottom: 10px; }
+.plan-tray > span { width: 100%; color: var(--muted); font-size: 12px; }
+.plan-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.plan-month b { color: var(--muted); font-size: 11px; }
+.plan-day { min-height: 74px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; }
+.plan-outside { opacity: .45; }
+.plan-today { border-color: var(--accent); }
+.plan-chip { margin-top: 3px; padding: 2px 5px; border-radius: 4px; background: var(--hover); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
+.plan-blocking { display: grid; grid-template-columns: 200px 1fr; gap: 14px; }
+.plan-hour { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; padding: 5px 0; border-top: 1px solid var(--line); }
+.plan-hour time { width: 48px; color: var(--muted); font-size: 11px; }
+.plan-block { flex-direction: row; align-items: center; margin: 0; }

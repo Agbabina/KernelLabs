@@ -19,6 +19,7 @@ import { createCapturedNote } from './ui/quickCapture'
 import { PipelineCanvas } from './pipelines/PipelineCanvas'
 import { EMPTY_PIPELINE, cardInputs, resetCardAndDependents, updateCardStatus, type PipelineBoard, type PipelineData } from './pipelines/types'
 import { upsertPipelineResult } from './pipelines/results'
+import { newNoteContent, noteTitleFor, noteToText } from './pipelines/notes'
 
 const TASK_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
@@ -322,6 +323,18 @@ export default function App() {
     setFocusedPipelineCard(null)
   }
 
+  // Cards that only move notes around run by themselves once their inputs succeed.
+  async function runNoteCards(pipelineId: string, sourceId: string) {
+    const pipeline = pipelinesRef.current.find((item) => item.id === pipelineId)
+    if (!pipeline) return
+    for (const connection of pipeline.connections.filter((item) => item.source === sourceId)) {
+      const next = pipeline.cards.find((item) => item.id === connection.target)
+      if ((next?.type === 'insert' || next?.type === 'create') && !cardInputs(pipeline, next.id).blockedBy.length) {
+        await runPipelineCard(next.id, pipelineId)
+      }
+    }
+  }
+
   async function runPipelineCard(cardId: string, pipelineId?: string) {
     const initial = pipelinesRef.current.find((pipeline) =>
       pipelineId ? pipeline.id === pipelineId : pipeline.cards.some((card) => card.id === cardId))
@@ -349,7 +362,7 @@ export default function App() {
     if (card.type === 'insert') {
       if (!hasConnections) {
         updatePipelineData(currentPipelineId, (pipeline) =>
-          updateCardStatus(pipeline, cardId, 'error', 'Connect an Ask card before inserting.'))
+          updateCardStatus(pipeline, cardId, 'error', 'Connect a card that produces content.'))
         return
       }
       const target = notesRef.current.find((note) => note.id === card.targetNoteId && !note.deletedAt && !note.kind)
@@ -358,6 +371,20 @@ export default function App() {
           updateCardStatus(pipeline, cardId, 'error', 'Choose an available note to insert into.'))
         return
       }
+    }
+
+    if (card.type === 'create' && !hasConnections) {
+      updatePipelineData(currentPipelineId, (pipeline) =>
+        updateCardStatus(pipeline, cardId, 'error', 'Connect a card that produces content.'))
+      return
+    }
+    if (card.type === 'note') {
+      const source = notesRef.current.find((note) => note.id === card.targetNoteId && !note.deletedAt && !note.kind)
+      updatePipelineData(currentPipelineId, (pipeline) => source
+        ? updateCardStatus(resetCardAndDependents(pipeline, cardId), cardId, 'success', undefined, noteToText(source.content))
+        : updateCardStatus(pipeline, cardId, 'error', 'Choose an available note.'))
+      if (source) await runNoteCards(currentPipelineId, cardId)
+      return
     }
 
     updatePipelineData(currentPipelineId, (pipeline) =>
@@ -409,15 +436,37 @@ export default function App() {
           latestCard.studyLevel !== card.studyLevel) return
         updatePipelineData(currentPipelineId, (pipeline) =>
           updateCardStatus(pipeline, cardId, 'success', undefined, output))
+        await runNoteCards(currentPipelineId, cardId)
+      } else if (card.type === 'create') {
         const currentPipeline = pipelinesRef.current.find((item) => item.id === currentPipelineId)
         if (!currentPipeline) return
-        const insertCards = currentPipeline.connections
-          .filter((connection) => connection.source === cardId)
-          .map((connection) => currentPipeline.cards.find((item) => item.id === connection.target))
-          .filter((item) => item?.type === 'insert')
-        for (const insertCard of insertCards) {
-          if (insertCard) await runPipelineCard(insertCard.id, currentPipelineId)
+        const { successfulSources } = cardInputs(currentPipeline, cardId)
+        const markdown = successfulSources.map((source) => source.output).join('\n\n')
+        // Running again updates the same note instead of making another.
+        const existing = notesRef.current.find((note) => note.id === card.targetNoteId && !note.deletedAt && !note.kind)
+        const note = existing ?? blank(null, noteTitleFor(card.prompt, markdown, card.title))
+        const results = successfulSources.map((source) => ({
+          cardId: source.id,
+          title: source.title,
+          markdown: source.output,
+          targetNoteId: note.id,
+          targetNoteTitle: note.title,
+        }))
+        const saved = {
+          ...note,
+          content: existing
+            ? results.reduce(upsertPipelineResult, existing.content)
+            : newNoteContent(note.title, results),
+          updatedAt: Date.now(),
         }
+        if (existing) update(saved)
+        else saveCapture([saved])
+        notesRef.current = [saved, ...notesRef.current.filter((item) => item.id !== saved.id)]
+        updatePipelineData(currentPipelineId, (pipeline) => {
+          const done = updateCardStatus(pipeline, cardId, 'success', undefined, markdown)
+          return { ...done, cards: done.cards.map((item) => item.id === cardId ? { ...item, targetNoteId: saved.id } : item) }
+        })
+        await runNoteCards(currentPipelineId, cardId)
       } else {
         const target = notesRef.current.find((note) => note.id === card.targetNoteId && !note.deletedAt && !note.kind)
         if (!target) throw new Error('The selected note is no longer available.')
@@ -551,7 +600,7 @@ export default function App() {
             <div className="pipeline-page-header">
               <div>
                 <h1>Pipelines</h1>
-                <p>Connect Ask cards to insert their results into notes.</p>
+                <p>Connect cards to generate content and turn it into notes.</p>
               </div>
               <div className="pipeline-board-controls">
                 <label>
@@ -587,6 +636,7 @@ export default function App() {
                 focusedCardId={focusedPipelineCard}
                 onChange={(next) => updatePipelineData(activePipeline.id, () => next)}
                 onRunCard={(cardId) => { void runPipelineCard(cardId, activePipeline.id) }}
+                onOpenNote={(noteId) => { setActiveId(noteId); setView('notes') }}
               />
             )}
           </>

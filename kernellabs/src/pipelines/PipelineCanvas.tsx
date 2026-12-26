@@ -35,6 +35,7 @@ type CardNodeData = PipelineCard & Record<string, unknown> & {
   onChange: (patch: Partial<PipelineCard>) => void
   onDelete: () => void
   onRun: () => void
+  onOpenNote?: () => void
 }
 
 type PipelineFlowNode = Node<CardNodeData, 'pipelineCard'>
@@ -46,6 +47,15 @@ const statusLabel = {
   error: 'Error',
 } as const
 
+const typeLabel = {
+  ask: 'Ask',
+  insert: 'Insert into Note',
+  create: 'Create Note',
+  note: 'Note',
+} as const
+
+const runLabel = { ask: 'Run', insert: 'Insert', create: 'Create note', note: 'Load note' } as const
+
 export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'data'>) {
   const blocked = Boolean(data.blockedReason)
   const running = data.status === 'running'
@@ -55,10 +65,10 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
       aria-label={`${data.title || 'Untitled card'}: ${statusLabel[data.status]}`}
       aria-busy={running}
     >
-      <Handle type="target" position={Position.Left} aria-label="Card input" />
+      {data.type !== 'note' && <Handle type="target" position={Position.Left} aria-label="Card input" />}
       <header className="pipeline-card-header">
         <label>
-          <span>{data.type === 'ask' ? 'Ask' : 'Insert into Note'}</span>
+          <span>{typeLabel[data.type]}</span>
           <input
             className="nodrag nopan nowheel"
             value={data.title}
@@ -139,9 +149,20 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
             />
           </label>
         </>
+      ) : data.type === 'create' ? (
+        <label className="pipeline-prompt">
+          <span>Note title</span>
+          <input
+            className="nodrag nopan nowheel"
+            value={data.prompt}
+            placeholder="Leave empty to use the first heading"
+            onChange={(event) => data.onChange({ prompt: event.target.value })}
+            onKeyDown={(event) => event.stopPropagation()}
+          />
+        </label>
       ) : (
         <label className="pipeline-prompt">
-          <span>Note to insert into</span>
+          <span>{data.type === 'note' ? 'Note' : 'Note to insert into'}</span>
           <select
             className="nodrag nopan nowheel"
             value={data.targetNoteId ?? ''}
@@ -170,9 +191,7 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
             ? <><span className="pipeline-card-spinner" aria-label="Working" />Running…</>
             : data.status === 'error'
               ? 'Retry'
-              : data.type === 'ask'
-                ? 'Run'
-                : 'Insert'}
+              : runLabel[data.type]}
         </button>
       </div>
       {data.error && <p className="pipeline-card-error-message" role="alert">{data.error}</p>}
@@ -180,9 +199,18 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
       <output className="pipeline-output" aria-label="Card output">
         {data.output
           ? <div className="pipeline-card-output-body">{renderMarkdown(data.output)}</div>
-          : (data.type === 'ask' ? 'AI response will appear here' : 'Connected output will be inserted')}
+          : {
+              ask: 'AI response will appear here',
+              insert: 'Connected output will be inserted',
+              create: 'Connected output becomes a new note',
+              note: 'The note content will appear here',
+            }[data.type]}
       </output>
-      {data.type === 'ask' && <Handle type="source" position={Position.Right} aria-label="Card output connection" />}
+      {(data.type === 'create' || data.type === 'note') && data.targetNoteId &&
+        data.notes.some((note) => note.id === data.targetNoteId) && (
+        <button type="button" className="nodrag pipeline-open-note" onClick={data.onOpenNote}>Open note</button>
+      )}
+      {data.type !== 'insert' && <Handle type="source" position={Position.Right} aria-label="Card output connection" />}
     </article>
   )
 }
@@ -195,6 +223,7 @@ interface Props {
   focusedCardId?: string | null
   onChange: (pipeline: PipelineData) => void
   onRunCard: (cardId: string) => void
+  onOpenNote?: (noteId: string) => void
 }
 
 function createCard(
@@ -205,7 +234,7 @@ function createCard(
 ): PipelineCard {
   const ask = type === 'ask'
   const presetTitles: Partial<Record<CardNodeData['action'], string>> = {
-    'advanced-notes': 'Advanced Notes',
+    'advanced-notes': 'Generate Content',
     'examination-questions': 'Examination Questions',
     'mock-exam': 'Mock Examination',
     'marking-scheme': 'Marking Scheme',
@@ -217,7 +246,7 @@ function createCard(
     type,
     x: position.x,
     y: position.y,
-    title: ask ? (presetTitles[action] ?? `Ask ${index + 1}`) : `Insert into Note ${index + 1}`,
+    title: ask ? (presetTitles[action] ?? `Ask ${index + 1}`) : `${typeLabel[type]} ${index + 1}`,
     prompt: '',
     targetNoteId: null,
     output: '',
@@ -257,18 +286,19 @@ function cardBlockedReason(pipeline: PipelineData, card: PipelineCard, notes: Pa
     : card.type === 'ask' && !presetHasInputs
       ? 'Enter source text or connect an input card.'
       : ''
-  const missingConnection = card.type === 'insert' && !inputs.hasConnections
-    ? 'Connect an Ask card before inserting.'
+  const missingConnection = (card.type === 'insert' || card.type === 'create') && !inputs.hasConnections
+    ? 'Connect a card that produces content.'
     : ''
-  const missingNote = card.type === 'insert' && !card.targetNoteId ? 'Choose a note to insert into.' : ''
-  const unavailableNote = card.type === 'insert' && card.targetNoteId &&
+  const picksNote = card.type === 'insert' || card.type === 'note'
+  const missingNote = picksNote && !card.targetNoteId ? 'Choose a note first.' : ''
+  const unavailableNote = picksNote && card.targetNoteId &&
     !notes.some((note) => note.id === card.targetNoteId)
     ? 'The selected note is unavailable.'
     : ''
   return missingInputs || missingNote || unavailableNote || missingConnection || missingPrompt
 }
 
-function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCard }: Props) {
+function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCard, onOpenNote }: Props) {
   const pipeline = useMemo(() => normalizePipeline(value), [value])
   const latest = useRef({ pipeline, onChange, notes, onRunCard })
   latest.current = { pipeline, onChange, notes, onRunCard }
@@ -314,6 +344,7 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
         onChange: (patch) => updateCard(card.id, patch),
         onDelete: () => deleteCard(card.id),
         onRun: () => latest.current.onRunCard(card.id),
+        onOpenNote: () => { if (card.targetNoteId) onOpenNote?.(card.targetNoteId) },
       },
     }
   }), [pipeline, notes, focusedCardId])
@@ -343,6 +374,20 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
     current.onChange({ ...current.pipeline, cards: [...current.pipeline.cards, card] })
   }
 
+  // Generate Content already connected to Create Note.
+  function addNotePipeline() {
+    const current = latest.current
+    const spot = nextCardPosition(current.pipeline.cards)
+    const content = createCard('ask', spot, 0, 'advanced-notes')
+    const note = createCard('create', { x: spot.x + 420, y: spot.y },
+      current.pipeline.cards.filter((card) => card.type === 'create').length)
+    current.onChange({
+      cards: [...current.pipeline.cards, content, note],
+      connections: [...current.pipeline.connections,
+        { id: `e-${content.id}-${note.id}`, source: content.id, target: note.id }],
+    })
+  }
+
   function addFromPalette(event: DragEvent<HTMLButtonElement>, type: PipelineCardType) {
     event.dataTransfer.setData('application/kernellabs-pipeline-card', type)
     event.dataTransfer.effectAllowed = 'copy'
@@ -351,7 +396,7 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
   function dropCard(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     const type = event.dataTransfer.getData('application/kernellabs-pipeline-card')
-    if (type !== 'ask' && type !== 'insert') return
+    if (type !== 'ask' && type !== 'insert' && type !== 'create' && type !== 'note') return
     addAt(type, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
   }
 
@@ -427,9 +472,21 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <strong>Ask</strong>
           <span>Send a prompt and connected results to AI.</span>
         </button>
+        <button type="button" onClick={addNotePipeline}>
+          <strong>Content → Note</strong>
+          <span>Both cards below, already connected.</span>
+        </button>
         <button type="button" onClick={() => addAt('ask', undefined, 'advanced-notes')}>
-          <strong>Advanced Notes</strong>
+          <strong>Generate Content</strong>
           <span>Detailed explanations, examples, exercises, and solutions.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'create')} onClick={() => addAt('create')}>
+          <strong>Create Note</strong>
+          <span>Turn connected output into a new note.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'note')} onClick={() => addAt('note')}>
+          <strong>Note</strong>
+          <span>Use an existing note as input for other cards.</span>
         </button>
         <button type="button" onClick={() => addAt('ask', undefined, 'examination-questions')}>
           <strong>Examination Questions</strong>

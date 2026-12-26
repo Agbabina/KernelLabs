@@ -242,3 +242,13 @@ test('the insert card keeps a selected page after the controlled update', async 
   await user.selectOptions(select, 'note-1')
   expect(select.value).toBe('note-1')
 })
+
+test('Content → Note adds two connected cards', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  const onChange = vi.fn()
+  render(<PipelineCanvas pipeline={{ cards: [], connections: [] }} notes={[]} onChange={onChange} onRunCard={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: /Content → Note/ }))
+  const next = onChange.mock.calls.at(-1)![0] as PipelineData
+  expect(next.cards.map((card) => card.type)).toEqual(['ask', 'create'])
+  expect(next.connections).toEqual([expect.objectContaining({ source: next.cards[0].id, target: next.cards[1].id })])
+})
