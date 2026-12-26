@@ -6,6 +6,8 @@ export type TaskAddResult = 'added' | 'exists' | 'missing-database' | 'empty-tit
 
 export interface PagesApi {
   list: () => PageRef[]
+  preview?: (id: string) => { title: string; text: string } | undefined
+  tagged?: (tag: string) => PageRef[]
   open: (id: string) => void
   openPipelineCard: (cardId: string) => void
   runPipelineCard: (cardId: string) => Promise<void>

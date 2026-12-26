@@ -21,6 +21,9 @@ import { SlashMenu } from './SlashMenu'
 import { Callout } from './Callout'
 import { PipelineResultBlock } from '../pipelines/PipelineResult'
 import { createTaskItem } from './TaskItem'
+import { BlockSelection } from './blocks'
+import { CurrentBlock, Hashtags } from './tags'
+import { ToggleHeading } from './ToggleHeading'
 
 const lowlight = createLowlight(common)
 lowlight.register({ haskell, julia, latex, matlab })
@@ -129,7 +132,11 @@ export const createExtensions = (editMath: (target: MathTarget) => void, pages: 
     ProblemBlock,
     PipelineResultBlock,
   PageLink.configure({ pages }),
-  StarterKit.configure({ codeBlock: false }),
+  StarterKit.configure({ codeBlock: false, heading: false }),
+  ToggleHeading,
+  BlockSelection,
+  Hashtags,
+  CurrentBlock,
   TaskList,
   createTaskItem(pages, pageId),
   CustomCodeBlock,

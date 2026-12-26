@@ -11,7 +11,7 @@ function PageLinkView({ node }: NodeViewProps) {
   const page = pages.list().find((p) => p.id === node.attrs.id)
   return (
     <NodeViewWrapper as="span">
-      <button className="page-link" disabled={!page} onClick={() => pages.open(node.attrs.id)}>
+      <button className="page-link" data-preview={page?.id} disabled={!page} onClick={() => pages.open(node.attrs.id)}>
         {page?.title ?? 'Deleted page'}
       </button>
     </NodeViewWrapper>

@@ -1,7 +1,10 @@
 import type { JSONContent } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useContext, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { AiMenu } from './AiMenu'
+import { BlockHandle, dropHandlers } from './BlockHandle'
+import { HoverCard } from './HoverCard'
 import { createEmptyProblem } from './problemData'
 import { PagesContext } from './pages'
 import { createExtensions, type MathTarget } from './extensions'
@@ -16,6 +19,8 @@ interface Props { pageId: string; content: JSONContent; onChange: (content: JSON
 export function Editor({ pageId, content, onChange }: Props) {
   const [math, setMath] = useState<MathTarget | null>(null)
   const [insertBlock, setInsertBlock] = useState('')
+  const [focusMode, setFocusMode] = useState(false)
+  const [wrap, setWrap] = useState<HTMLDivElement | null>(null)
   // The editor is created once, so it reads the newest page list through a ref.
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
@@ -36,6 +41,34 @@ export function Editor({ pageId, content, onChange }: Props) {
       })
     },
   })
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setFocusMode((on) => !on)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Focus mode hides the rest of the app and keeps the current line mid-screen.
+  useEffect(() => {
+    if (!focusMode || !editor) return
+    document.documentElement.dataset.focus = 'true'
+    const centre = () => {
+      const top = editor.view.coordsAtPos(editor.state.selection.head).top
+      editor.view.dom.closest('main')?.scrollBy({ top: top - window.innerHeight / 2 })
+    }
+    editor.on('selectionUpdate', centre)
+    editor.on('update', centre)
+    return () => {
+      delete document.documentElement.dataset.focus
+      editor.off('selectionUpdate', centre)
+      editor.off('update', centre)
+    }
+  }, [focusMode, editor])
 
   // Leaving an equation selected would let the next keystroke replace it.
   function moveAfter(pos: number) {
@@ -112,8 +145,14 @@ export function Editor({ pageId, content, onChange }: Props) {
           <option value="exercise">Exercise callout</option>
           <option value="hint">Hint callout</option>
         </select>
+        <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
       </div>
-      <EditorContent editor={editor} className="editor" />
+      <div className="editor-wrap" ref={setWrap} {...dropHandlers(editor)}>
+        <EditorContent editor={editor} className="editor" />
+        {editor && <BlockHandle editor={editor} wrap={wrap} />}
+        {editor && <AiMenu editor={editor} pages={() => pages.current.list()} />}
+        <HoverCard wrap={wrap} pages={() => pages.current} />
+      </div>
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
     </>
   )

@@ -9,7 +9,8 @@ import { createPipelineSaver } from './storage/pipelineSaver'
 import { createSearch } from './storage/search'
 import { findTaskFromPage } from './storage/taskLinks'
 import { reconcilePageTodos, trashTasksFromPage } from './storage/todoAutomation'
-import { docTitle } from './storage/text'
+import { docText, docTitle } from './storage/text'
+import { findTags } from './editor/tags'
 import type { DatabaseProperty, Note } from './storage/types'
 import { DatabaseView } from './ui/DatabaseView'
 import { PageTree } from './ui/PageTree'
@@ -533,6 +534,13 @@ export default function App() {
   const pages: PagesApi = {
     list: () => notes.filter((n) => !n.deletedAt && n.kind !== 'database-row').map((n) => ({ id: n.id, title: n.title })),
     open: (id) => { setView('notes'); setActiveId(id) },
+    preview: (id) => {
+      const note = notes.find((item) => item.id === id && !item.deletedAt)
+      return note && { title: note.title, text: docText(note.content).slice(0, 220) }
+    },
+    tagged: (tag) => notes
+      .filter((note) => !note.deletedAt && findTags(note.content).includes(tag))
+      .map((note) => ({ id: note.id, title: note.title })),
     openPipelineCard: (cardId) => {
       const board = pipelinesRef.current.find((pipeline) => pipeline.cards.some((card) => card.id === cardId))
       if (board) setActivePipelineId(board.id)

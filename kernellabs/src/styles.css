@@ -1056,3 +1056,21 @@ scroll-behavior: auto !important;
 .plan-hour { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; padding: 5px 0; border-top: 1px solid var(--line); }
 .plan-hour time { width: 48px; color: var(--muted); font-size: 11px; }
 .plan-block { flex-direction: row; align-items: center; margin: 0; }
+.editor-wrap { position: relative; }
+.block-handle { position: absolute; z-index: 5; width: 20px; padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: grab; }
+.block-handle:hover { background: var(--hover); }
+.editor .tiptap .block-selected { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 4px; }
+.editor .tiptap .toggle-hidden { display: none; }
+.toggle-heading { margin-right: 6px; padding: 0 3px; border: 0; background: transparent; color: var(--muted); font-size: .7em; cursor: pointer; }
+.hashtag { color: var(--accent); cursor: pointer; }
+.hover-card, .ai-menu { position: absolute; z-index: 20; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / .14); font-size: 13px; }
+.hover-card { display: flex; flex-direction: column; gap: 4px; max-width: 280px; padding: 10px; }
+.hover-card p { margin: 0; color: var(--muted); white-space: pre-line; }
+.hover-card button, .ai-menu button { padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hover-card button:hover, .ai-menu button:hover { background: var(--hover); }
+.ai-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 420px; padding: 4px 6px; transform: translateY(calc(-100% - 6px)); }
+.ai-menu pre { width: 100%; max-height: 220px; margin: 4px 0; overflow: auto; white-space: pre-wrap; font: inherit; }
+:root[data-focus] aside, :root[data-focus] .trail, :root[data-focus] .backlinks, :root[data-focus] .note-tag-reference { display: none; }
+:root[data-focus] .app { grid-template-columns: 1fr; }
+:root[data-focus] .editor .tiptap { padding-bottom: 50vh; }
+:root[data-focus] .editor .tiptap > :not(.focus-current) { opacity: .32; }
