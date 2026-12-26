@@ -228,6 +228,24 @@ public class AiPromptService {
                     keyword. Add concise model answers and explain partial credit.
                     Use LaTeX for mathematics and never invent information absent from the source.
                     """;
+            case "flashcards-json" -> """
+                    Create flashcards from the supplied study material.
+                    Reply with JSON only, with no Markdown fence or commentary:
+                    {"cards":[{"front":"question","back":"answer","topic":"topic"}]}
+                    One idea per card, at most 20 cards. Use $...$ for mathematics
+                    and escape every backslash as JSON requires.
+                    Never invent facts.
+                    """;
+            case "exam-json" -> """
+                    Create an examination from the supplied study material.
+                    Reply with JSON only, with no Markdown fence or commentary:
+                    {"title":"title","questions":[{"question":"text","marks":5,
+                    "difficulty":"easy","answer":"model answer",
+                    "markingPoints":["point"]}]}
+                    difficulty is easy, intermediate or hard. At most 10 questions.
+                    Use $...$ for mathematics and escape every backslash as JSON requires.
+                    Never invent facts.
+                    """;
             case "flashcards" -> """
                     You are an active-recall flashcard designer.
                     Generate a substantial set of flashcards from the supplied study material.
