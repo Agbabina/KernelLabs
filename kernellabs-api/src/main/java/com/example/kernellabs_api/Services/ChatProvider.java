@@ -37,7 +37,7 @@ public class ChatProvider implements IAiProvider {
     @Override
     public String complete(String systemPrompt, String userPrompt) {
         if (apiKey.isBlank()) {
-            throw new IllegalStateException("AI key is not set. Set GEMINI_API_KEY and restart the backend.");
+            throw new IllegalStateException("AI key is not set. Set AI_API_KEY and restart the backend.");
         }
         var body = Map.of(
                 "model", model,

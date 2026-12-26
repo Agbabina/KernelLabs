@@ -4,5 +4,5 @@ spring:
 
 ai:
   url: ${AI_URL:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
-  api-key: ${GEMINI_API_KEY:}
+  api-key: ${AI_API_KEY:${GEMINI_API_KEY:}}
   model: ${AI_MODEL:gemini-3.8-flash}
