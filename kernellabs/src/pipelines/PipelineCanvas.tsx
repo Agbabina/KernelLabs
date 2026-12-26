@@ -1,0 +1,481 @@
+import {
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  addEdge,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react'
+import { useEffect, useMemo, useRef, type DragEvent } from 'react'
+import type { PageRef } from '../editor/pages'
+import { renderMarkdown } from './Markdown'
+import {
+  EMPTY_PIPELINE,
+  cardInputs,
+  normalizePipeline,
+  resetCardAndDependents,
+  type PipelineCard,
+  type PipelineConnection,
+  type PipelineData,
+  type PipelineCardType,
+} from './types'
+
+type CardNodeData = PipelineCard & Record<string, unknown> & {
+  notes: PageRef[]
+  blockedReason: string
+  onChange: (patch: Partial<PipelineCard>) => void
+  onDelete: () => void
+  onRun: () => void
+}
+
+type PipelineFlowNode = Node<CardNodeData, 'pipelineCard'>
+
+const statusLabel = {
+  idle: 'Idle',
+  running: 'Running',
+  success: 'Success',
+  error: 'Error',
+} as const
+
+export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'data'>) {
+  const blocked = Boolean(data.blockedReason)
+  const running = data.status === 'running'
+  return (
+    <article
+      className={`pipeline-card pipeline-card-${data.status}`}
+      aria-label={`${data.title || 'Untitled card'}: ${statusLabel[data.status]}`}
+      aria-busy={running}
+    >
+      <Handle type="target" position={Position.Left} aria-label="Card input" />
+      <header className="pipeline-card-header">
+        <label>
+          <span>{data.type === 'ask' ? 'Ask' : 'Insert into Note'}</span>
+          <input
+            className="nodrag nopan nowheel"
+            value={data.title}
+            aria-label="Card title"
+            onChange={(event) => data.onChange({ title: event.target.value })}
+            onKeyDown={(event) => event.stopPropagation()}
+          />
+        </label>
+        <button type="button" className="pipeline-delete nodrag" aria-label={`Delete ${data.title || 'card'}`} onClick={data.onDelete}>×</button>
+      </header>
+      {data.type === 'ask' ? (
+        <>
+          <label className="pipeline-prompt">
+            <span>Action</span>
+            <select
+              className="nodrag nopan nowheel"
+              value={data.action}
+              onChange={(event) => data.onChange({ action: event.target.value as CardNodeData['action'] })}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <optgroup label="AI">
+                <option value="custom">Ask AI</option>
+                <option value="summarize">Summarize</option>
+                <option value="rewrite">Rewrite</option>
+                <option value="expand">Expand</option>
+                <option value="translate">Translate</option>
+                <option value="extract">Extract information</option>
+                <option value="classify">Classify</option>
+                <option value="compare">Compare</option>
+                <option value="fact-check">Fact-check</option>
+                <option value="generate-title">Generate title</option>
+              </optgroup>
+              <optgroup label="Study">
+                <option value="advanced-notes">Generate advanced notes</option>
+                <option value="examination-questions">Generate examination questions</option>
+                <option value="mock-exam">Generate mock examination</option>
+                <option value="marking-scheme">Generate marking scheme</option>
+                <option value="flashcards">Generate flashcards</option>
+                <option value="study-questions">Generate study questions</option>
+                <option value="study-tutor">Study tutor</option>
+                <option value="research-assistant">Research assistant</option>
+              </optgroup>
+              <optgroup label="Text">
+                <option value="find-replace">Find and replace</option>
+                <option value="split-text">Split text</option>
+                <option value="merge-text">Merge text</option>
+                <option value="word-counter">Word counter</option>
+                <option value="character-counter">Character counter</option>
+                <option value="table">Generate table</option>
+                <option value="generate-checklist">Generate checklist</option>
+                <option value="generate-action-items">Generate action items</option>
+              </optgroup>
+            </select>
+          </label>
+          <label className="pipeline-prompt">
+            <span>Study level</span>
+            <select
+              className="nodrag nopan nowheel"
+              value={data.studyLevel}
+              onChange={(event) => data.onChange({ studyLevel: event.target.value as CardNodeData['studyLevel'] })}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="university">University</option>
+              <option value="expert">Expert</option>
+            </select>
+          </label>
+          <label className="pipeline-prompt">
+            <span>Prompt</span>
+            <textarea
+              className="nodrag nopan nowheel"
+              rows={4}
+              value={data.prompt}
+              onChange={(event) => data.onChange({ prompt: event.target.value })}
+              placeholder="Optional instructions or source text"
+              onKeyDown={(event) => event.stopPropagation()}
+            />
+          </label>
+        </>
+      ) : (
+        <label className="pipeline-prompt">
+          <span>Note to insert into</span>
+          <select
+            className="nodrag nopan nowheel"
+            value={data.targetNoteId ?? ''}
+            onChange={(event) => data.onChange({ targetNoteId: event.target.value || null })}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <option value="">Choose a note…</option>
+            {data.notes.map((note) => <option key={note.id} value={note.id}>{note.title}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="pipeline-card-actions">
+        <span className="pipeline-status" role="status">{statusLabel[data.status]}</span>
+        <button
+          type="button"
+          className="nodrag pipeline-card-run-button"
+          disabled={running || blocked}
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            data.onRun()
+          }}
+        >
+          {running
+            ? <><span className="pipeline-card-spinner" aria-label="Working" />Running…</>
+            : data.status === 'error'
+              ? 'Retry'
+              : data.type === 'ask'
+                ? 'Run'
+                : 'Insert'}
+        </button>
+      </div>
+      {data.error && <p className="pipeline-card-error-message" role="alert">{data.error}</p>}
+      {blocked && <p className="pipeline-card-blocked" role="status">{data.blockedReason}</p>}
+      <output className="pipeline-output" aria-label="Card output">
+        {data.output
+          ? <div className="pipeline-card-output-body">{renderMarkdown(data.output)}</div>
+          : (data.type === 'ask' ? 'AI response will appear here' : 'Connected output will be inserted')}
+      </output>
+      {data.type === 'ask' && <Handle type="source" position={Position.Right} aria-label="Card output connection" />}
+    </article>
+  )
+}
+
+const nodeTypes = { pipelineCard: PipelineCardView }
+
+interface Props {
+  pipeline?: PipelineData
+  notes: PageRef[]
+  focusedCardId?: string | null
+  onChange: (pipeline: PipelineData) => void
+  onRunCard: (cardId: string) => void
+}
+
+function createCard(
+  type: PipelineCardType,
+  position: { x: number; y: number },
+  index: number,
+  action: CardNodeData['action'] = 'custom',
+): PipelineCard {
+  const ask = type === 'ask'
+  const presetTitles: Partial<Record<CardNodeData['action'], string>> = {
+    'advanced-notes': 'Advanced Notes',
+    'examination-questions': 'Examination Questions',
+    'mock-exam': 'Mock Examination',
+    'marking-scheme': 'Marking Scheme',
+    'flashcards': 'Flashcards',
+    summarize: 'Summarize',
+  }
+  return {
+    id: crypto.randomUUID(),
+    type,
+    x: position.x,
+    y: position.y,
+    title: ask ? (presetTitles[action] ?? `Ask ${index + 1}`) : `Insert into Note ${index + 1}`,
+    prompt: '',
+    targetNoteId: null,
+    output: '',
+    status: 'idle',
+    action,
+    studyLevel: 'intermediate',
+  }
+}
+
+function nextCardPosition(cards: PipelineCard[]) {
+  const columns = 2
+  const columnSpacing = 340
+  const rowSpacing = 360
+  const cardWidth = 330
+  const cardHeight = 350
+
+  for (let index = 0; ; index += 1) {
+    const position = {
+      x: 90 + (index % columns) * columnSpacing,
+      y: 70 + Math.floor(index / columns) * rowSpacing,
+    }
+    const overlaps = cards.some((card) =>
+      Math.abs(card.x - position.x) < cardWidth &&
+      Math.abs(card.y - position.y) < cardHeight)
+    if (!overlaps) return position
+  }
+}
+
+function cardBlockedReason(pipeline: PipelineData, card: PipelineCard, notes: PageRef[]) {
+  const inputs = cardInputs(pipeline, card.id)
+  const missingInputs = inputs.blockedBy.length
+    ? `Waiting for successful input: ${inputs.blockedBy.join(', ')}.`
+    : ''
+  const presetHasInputs = inputs.hasConnections || Boolean(card.prompt.trim())
+  const missingPrompt = card.type === 'ask' && card.action === 'custom' && !card.prompt.trim()
+    ? 'Enter a prompt before running.'
+    : card.type === 'ask' && !presetHasInputs
+      ? 'Enter source text or connect an input card.'
+      : ''
+  const missingConnection = card.type === 'insert' && !inputs.hasConnections
+    ? 'Connect an Ask card before inserting.'
+    : ''
+  const missingNote = card.type === 'insert' && !card.targetNoteId ? 'Choose a note to insert into.' : ''
+  const unavailableNote = card.type === 'insert' && card.targetNoteId &&
+    !notes.some((note) => note.id === card.targetNoteId)
+    ? 'The selected note is unavailable.'
+    : ''
+  return missingInputs || missingNote || unavailableNote || missingConnection || missingPrompt
+}
+
+function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCard }: Props) {
+  const pipeline = useMemo(() => normalizePipeline(value), [value])
+  const latest = useRef({ pipeline, onChange, notes, onRunCard })
+  latest.current = { pipeline, onChange, notes, onRunCard }
+  const flow = useReactFlow<PipelineFlowNode, Edge>()
+
+  function updateCard(id: string, patch: Partial<PipelineCard>) {
+    const current = latest.current
+    const cards = current.pipeline.cards.map((card) => card.id === id ? { ...card, ...patch } : card)
+    const next = resetCardAndDependents({ ...current.pipeline, cards }, id)
+    const updatedCards = new Map(next.cards.map((card) => [card.id, card]))
+    setNodes((currentNodes) => currentNodes.map((node) => {
+      const card = updatedCards.get(node.id)
+      return card
+        ? { ...node, data: { ...node.data, ...card, blockedReason: cardBlockedReason(next, card, current.notes) } }
+        : node
+    }))
+    current.onChange(next)
+  }
+
+  function deleteCard(id: string) {
+    const current = latest.current
+    const removedConnections = current.pipeline.connections.filter((connection) => connection.source === id)
+    const next: PipelineData = {
+      cards: current.pipeline.cards.filter((card) => card.id !== id),
+      connections: current.pipeline.connections.filter((connection) => connection.source !== id && connection.target !== id),
+    }
+    current.onChange(removedConnections.reduce(
+      (state, connection) => resetCardAndDependents(state, connection.target),
+      next,
+    ))
+  }
+
+  const nodes = useMemo<PipelineFlowNode[]>(() => pipeline.cards.map((card) => {
+    return {
+      id: card.id,
+      type: 'pipelineCard',
+      position: { x: card.x, y: card.y },
+      selected: card.id === focusedCardId,
+      data: {
+        ...card,
+        notes: latest.current.notes,
+        blockedReason: cardBlockedReason(pipeline, card, latest.current.notes),
+        onChange: (patch) => updateCard(card.id, patch),
+        onDelete: () => deleteCard(card.id),
+        onRun: () => latest.current.onRunCard(card.id),
+      },
+    }
+  }), [pipeline, notes, focusedCardId])
+  const edges = useMemo<Edge[]>(() => pipeline.connections.map((connection) => ({
+    id: connection.id,
+    source: connection.source,
+    target: connection.target,
+    animated: false,
+  })), [pipeline.connections])
+
+  const [flowNodes, setNodes, onNodesChange] = useNodesState<PipelineFlowNode>(nodes)
+  const [flowEdges, setEdges, onEdgesChange] = useEdgesState(edges)
+
+  useEffect(() => {
+    setNodes(nodes)
+    setEdges(edges)
+  }, [nodes, edges, setNodes, setEdges])
+
+  function addAt(
+    type: PipelineCardType,
+    position?: { x: number; y: number },
+    action: CardNodeData['action'] = 'custom',
+  ) {
+    const current = latest.current
+    const spot = position ?? nextCardPosition(current.pipeline.cards)
+    const card = createCard(type, spot, current.pipeline.cards.filter((item) => item.type === type).length, action)
+    current.onChange({ ...current.pipeline, cards: [...current.pipeline.cards, card] })
+  }
+
+  function addFromPalette(event: DragEvent<HTMLButtonElement>, type: PipelineCardType) {
+    event.dataTransfer.setData('application/kernellabs-pipeline-card', type)
+    event.dataTransfer.effectAllowed = 'copy'
+  }
+
+  function dropCard(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    const type = event.dataTransfer.getData('application/kernellabs-pipeline-card')
+    if (type !== 'ask' && type !== 'insert') return
+    addAt(type, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+  }
+
+  function connect(connection: Connection) {
+    if (!connection.source || !connection.target || connection.source === connection.target) return
+    const current = latest.current
+    const id = `e-${connection.source}-${connection.target}`
+    const nextEdges = addEdge({ ...connection, id }, flowEdges)
+    const connections: PipelineConnection[] = nextEdges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+    }))
+    current.onChange(resetCardAndDependents({ ...current.pipeline, connections }, connection.target))
+  }
+
+  function validConnection(connection: Pick<Edge, 'source' | 'target'>) {
+    if (!connection.source || !connection.target || connection.source === connection.target) return false
+    const adjacency = new Map<string, string[]>()
+    for (const edge of latest.current.pipeline.connections) {
+      adjacency.set(edge.source, [...(adjacency.get(edge.source) ?? []), edge.target])
+    }
+    const pending = [connection.target]
+    const seen = new Set<string>()
+    while (pending.length) {
+      const node = pending.pop()!
+      if (node === connection.source) return false
+      if (seen.has(node)) continue
+      seen.add(node)
+      pending.push(...(adjacency.get(node) ?? []))
+    }
+    return true
+  }
+
+  function persistPositions() {
+    const current = latest.current
+    const positions = new Map(flowNodes.map((node) => [node.id, node.position]))
+    current.onChange({
+      ...current.pipeline,
+      cards: current.pipeline.cards.map((card) => {
+        const position = positions.get(card.id)
+        return position ? { ...card, x: position.x, y: position.y } : card
+      }),
+    })
+  }
+
+  function deleteElements({ nodes: deletedNodes, edges: deletedEdges }: { nodes: Node[]; edges: Edge[] }) {
+    const current = latest.current
+    const removedNodes = new Set(deletedNodes.map((node) => node.id))
+    const removedEdges = new Set(deletedEdges.map((edge) => edge.id))
+    const removedConnections = current.pipeline.connections.filter((connection) =>
+      removedEdges.has(connection.id) || removedNodes.has(connection.source))
+    const next: PipelineData = {
+      cards: current.pipeline.cards.filter((card) => !removedNodes.has(card.id)),
+      connections: current.pipeline.connections.filter((connection) =>
+        !removedEdges.has(connection.id) &&
+        !removedNodes.has(connection.source) &&
+        !removedNodes.has(connection.target)),
+    }
+    const updated = removedConnections.reduce(
+      (state, connection) => resetCardAndDependents(state, connection.target),
+      next,
+    )
+    current.onChange(updated)
+  }
+
+  return (
+    <div className="pipeline-page-layout">
+      <aside className="pipeline-palette" aria-label="Pipeline cards">
+        <h2>Cards</h2>
+        <p>Drag a card onto the canvas.</p>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask')} onClick={() => addAt('ask')}>
+          <strong>Ask</strong>
+          <span>Send a prompt and connected results to AI.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'advanced-notes')}>
+          <strong>Advanced Notes</strong>
+          <span>Detailed explanations, examples, exercises, and solutions.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'examination-questions')}>
+          <strong>Examination Questions</strong>
+          <span>Generate questions across multiple formats and difficulty levels.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'mock-exam')}>
+          <strong>Mock Examination</strong>
+          <span>Create a timed examination with a separate marking scheme.</span>
+        </button>
+        <button type="button" onClick={() => addAt('ask', undefined, 'flashcards')}>
+          <strong>Flashcards</strong>
+          <span>Generate active-recall front and back cards.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'insert')} onClick={() => addAt('insert')}>
+          <strong>Insert into Note</strong>
+          <span>Append connected output to a selected note.</span>
+        </button>
+      </aside>
+      <div className="pipeline-flow" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDrop={dropCard}>
+        <ReactFlow
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={connect}
+          isValidConnection={validConnection}
+          onNodeDragStop={persistPositions}
+          onDelete={deleteElements}
+          deleteKeyCode={['Backspace', 'Delete']}
+          fitView
+          aria-label="Pipeline canvas"
+        >
+          <Background />
+          <Controls />
+          <MiniMap pannable zoomable />
+        </ReactFlow>
+      </div>
+    </div>
+  )
+}
+
+export function PipelineCanvas(props: Props) {
+  return (
+    <ReactFlowProvider>
+      <PipelineFlow {...props} />
+    </ReactFlowProvider>
+  )
+}

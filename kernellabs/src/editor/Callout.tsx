@@ -1,0 +1,200 @@
+import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core'
+import { BookOpen, ChevronDown, CircleHelp, Info, Lightbulb, TriangleAlert } from 'lucide-react'
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
+
+export const CALLOUTS = {
+  note: { Icon: Info, label: 'Note', color: '#3b9eff' },
+  tip: { Icon: Lightbulb, label: 'Tip', color: '#2fbf9f' },
+  warning: { Icon: TriangleAlert, label: 'Warning', color: '#e6a23c' },
+  example: { Icon: BookOpen, label: 'Example', color: '#2fbf9f' },
+  question: { Icon: CircleHelp, label: 'Question', color: '#4cc9f0' },
+} as const
+
+export type CalloutType = keyof typeof CALLOUTS
+
+export interface CalloutHeader {
+  type: CalloutType
+  collapsible: boolean
+  open: boolean
+  title: string
+}
+
+export interface CalloutMarkdown extends CalloutHeader {
+  body: string[]
+  lineEnding?: '\n' | '\r\n'
+  trailingNewline?: boolean
+}
+
+export function normalizeCalloutType(type: unknown): CalloutType {
+  return typeof type === 'string' && Object.hasOwn(CALLOUTS, type.toLowerCase())
+    ? type.toLowerCase() as CalloutType
+    : 'note'
+}
+
+export function parseCalloutHeader(line: string): CalloutHeader | null {
+  const match = line.match(/^>\s*\[!(\w+)\]([+-])?\s*(.*)$/)
+  if (!match) return null
+  const [, rawType, fold, title] = match
+  return {
+    type: normalizeCalloutType(rawType),
+    collapsible: fold !== undefined,
+    open: fold !== '-',
+    title,
+  }
+}
+
+export function parseCalloutMarkdown(markdown: string): CalloutMarkdown | null {
+  const lineEnding = markdown.includes('\r\n') ? '\r\n' : '\n'
+  const trailingNewline = /(?:\r\n|\n|\r)$/.test(markdown)
+  const content = trailingNewline ? markdown.replace(/(?:\r\n|\n|\r)$/, '') : markdown
+  const lines = content.replace(/\r\n?/g, '\n').split('\n')
+  const header = parseCalloutHeader(lines[0] ?? '')
+  if (!header) return null
+
+  const body = lines.slice(1).map((line) => {
+    const match = line.match(/^>\s?(.*)$/)
+    return match?.[1] ?? null
+  })
+  if (body.some((line) => line === null)) return null
+
+  return { ...header, body: body as string[], lineEnding, trailingNewline }
+}
+
+export function serializeCalloutMarkdown(callout: CalloutMarkdown): string {
+  const type = normalizeCalloutType(callout.type)
+  const fold = callout.collapsible ? callout.open ? '+' : '-' : ''
+  const header = `> [!${type}]${fold}${callout.title ? ` ${callout.title}` : ''}`
+  const markdown = [header, ...callout.body.map((line) => `> ${line}`)].join(callout.lineEnding ?? '\n')
+  return callout.trailingNewline ? `${markdown}${callout.lineEnding ?? '\n'}` : markdown
+}
+
+export function CalloutView({ node, updateAttributes }: NodeViewProps) {
+  const type = normalizeCalloutType(node.attrs.type)
+  const meta = CALLOUTS[type]
+  const Icon = meta.Icon
+  const collapsible = Boolean(node.attrs.collapsible)
+  const open = Boolean(node.attrs.open)
+
+  return (
+    <NodeViewWrapper
+      className={`callout callout-${type}`}
+      data-callout={type}
+      style={{ '--callout-color': meta.color } as React.CSSProperties}
+    >
+      <div className="callout-header" contentEditable={false}>
+        {collapsible && (
+          <button
+            type="button"
+            className="callout-toggle"
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
+            aria-expanded={open}
+            onClick={() => updateAttributes({ open: !open })}
+          >
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        )}
+        <Icon size={16} className="callout-icon" aria-hidden="true" />
+        <input
+          className="callout-title"
+          value={node.attrs.title ?? ''}
+          placeholder={meta.label}
+          onChange={(e) => updateAttributes({ title: e.target.value })}
+        />
+        <select
+          className="callout-select"
+          aria-label="Callout type"
+          value={type}
+          onChange={(e) => updateAttributes({ type: e.target.value })}
+        >
+          {Object.entries(CALLOUTS).map(([key, val]) => (
+            <option key={key} value={key}>
+              {val.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <NodeViewContent className="callout-content" hidden={collapsible && !open} />
+    </NodeViewWrapper>
+  )
+}
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    callout: {
+      setCallout: (attrs?: { type?: CalloutType; title?: string; collapsible?: boolean; open?: boolean }) => ReturnType
+      toggleCallout: (attrs?: { type?: CalloutType; title?: string; collapsible?: boolean; open?: boolean }) => ReturnType
+    }
+  }
+}
+
+export const Callout = Node.create({
+  name: 'callout',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+
+  addAttributes() {
+    return {
+      type: {
+        default: 'note',
+        parseHTML: (el) => normalizeCalloutType(el.getAttribute('data-callout')),
+        renderHTML: (attrs) => ({ 'data-callout': normalizeCalloutType(attrs.type) }),
+      },
+      title: {
+        default: '',
+        parseHTML: (el) => el.getAttribute('data-title') || '',
+        renderHTML: (attrs) => ({ 'data-title': attrs.title }),
+      },
+      collapsible: {
+        default: false,
+        parseHTML: (el) => el.getAttribute('data-collapsible') === 'true',
+        renderHTML: (attrs) => ({ 'data-collapsible': String(Boolean(attrs.collapsible)) }),
+      },
+      open: {
+        default: true,
+        parseHTML: (el) => el.getAttribute('data-open') !== 'false',
+        renderHTML: (attrs) => ({ 'data-open': String(Boolean(attrs.open)) }),
+      },
+    }
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-callout]' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { class: 'callout' }), 0]
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(CalloutView)
+  },
+
+  addCommands() {
+    return {
+      setCallout:
+        (attrs) =>
+        ({ commands }) =>
+          commands.wrapIn(this.name, attrs),
+      toggleCallout:
+        (attrs) =>
+        ({ commands }) =>
+          commands.toggleWrap(this.name, attrs),
+    }
+  },
+
+  addInputRules() {
+    return [
+      wrappingInputRule({
+        find: /^>\s*\[!(note|tip|warning|example|question)\]([+-])?\s*(.*)\s$/i,
+        type: this.type,
+        getAttributes: (match) => ({
+          type: normalizeCalloutType(match[1]),
+          collapsible: match[2] !== undefined,
+          open: match[2] !== '-',
+          title: match[3],
+        }),
+      }),
+    ]
+  },
+})
