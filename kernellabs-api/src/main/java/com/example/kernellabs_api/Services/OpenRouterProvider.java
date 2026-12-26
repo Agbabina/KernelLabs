@@ -18,13 +18,14 @@ public class OpenRouterProvider implements IAiProvider {
     private final RestClient client;
 
     public OpenRouterProvider(@Value("${openrouter.api-key:}") String apiKey,
-                              @Value("${openrouter.model:openrouter/free}") String model,
-                              @Value("${openrouter.timeout-seconds:120}") long timeoutSeconds) {
+                              @Value("${openrouter.model:openrouter/free}") String model) {
         this.apiKey = apiKey;
         this.model = model;
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        var http = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
         var factory = new JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
         this.client = RestClient.builder().requestFactory(factory).build();
     }
 
