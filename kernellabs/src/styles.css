@@ -1087,7 +1087,7 @@ scroll-behavior: auto !important;
 :root[data-focus] .app { grid-template-columns: 1fr; }
 :root[data-typewriter] .editor .tiptap { padding-bottom: 50vh; }
 :root[data-focus] .editor .tiptap > :not(.focus-current) { opacity: .32; }
-.study-view { max-width: 860px; }
+.study-view { max-width: 860px; padding: 24px 32px; }
 .study-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; }
 .study-card { margin-bottom: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .study-card summary { cursor: pointer; font-weight: 600; }
