@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DatabaseProperty, Note } from '../storage/types'
 import { filterAndSortRows, type PrioritySort } from './databaseRows'
+import { BoardView, CalendarView, TimeBlockView } from './PlanningViews'
 
 const DEFAULT_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
@@ -12,6 +13,7 @@ const DEFAULT_PROPERTIES: DatabaseProperty[] = [
 const STATUSES = ['Not started', 'In progress', 'Review', 'Done', 'Blocked']
 const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent']
 const COLORS = ['blue', 'yellow', 'purple', 'green', 'red']
+const VIEWS = ['Table', 'Board', 'Calendar', 'Time blocks'] as const
 
 interface Props {
   database: Note
@@ -57,6 +59,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
   const [addingProperty, setAddingProperty] = useState(false)
   const [propertyName, setPropertyName] = useState('')
   const [showTrash, setShowTrash] = useState(false)
+  const [view, setView] = useState<(typeof VIEWS)[number]>('Table')
   const properties = database.databaseProperties ?? DEFAULT_PROPERTIES
 
   const visibleRows = useMemo(
@@ -101,7 +104,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
             aria-pressed={showTrash}
             onClick={() => setShowTrash((showing) => !showing)}
           >
-            {showTrash ? 'Back to table' : `Trash (${trashedRows.length})`}
+            {showTrash ? 'Back to database' : `Trash (${trashedRows.length})`}
           </button>
           {!showTrash && (
             <button className="database-primary" type="button" onClick={onAddRow}>
@@ -110,6 +113,14 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
           )}
         </div>
       </header>
+
+      {!showTrash && (
+        <nav className="plan-tabs" aria-label="Database view">
+          {VIEWS.map((name) => (
+            <button key={name} type="button" aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>
+          ))}
+        </nav>
+      )}
 
       {!showTrash && (
         <div className="database-controls">
@@ -137,7 +148,11 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
         </div>
       )}
 
-      <div className="database-table-wrap">
+      {!showTrash && view === 'Board' && <BoardView rows={visibleRows} onUpdate={onUpdate} />}
+      {!showTrash && view === 'Calendar' && <CalendarView rows={visibleRows} onUpdate={onUpdate} />}
+      {!showTrash && view === 'Time blocks' && <TimeBlockView rows={visibleRows} onUpdate={onUpdate} />}
+
+      <div className="database-table-wrap" hidden={!showTrash && view !== 'Table'}>
         <table className="database-table">
           {showTrash ? (
             <>
