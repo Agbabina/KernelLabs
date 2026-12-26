@@ -654,6 +654,7 @@ export default function App() {
         {view === 'study' ? (
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
+            onOpenPipelines={() => setView('pipelines')}
             onUpdate={update}
             onAddTodo={(title) => addTodos([{ title }])}
             onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); setView('notes') } }}

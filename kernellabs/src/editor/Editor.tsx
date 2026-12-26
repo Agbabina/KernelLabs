@@ -3,6 +3,9 @@ import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AiMenu } from './AiMenu'
+import { askAi, textToBlocks } from './aiText'
+import { renderMarkdown } from '../pipelines/Markdown'
+import { docText } from '../storage/text'
 import { BlockHandle, dropHandlers } from './BlockHandle'
 import { HoverCard } from './HoverCard'
 import { createEmptyProblem } from './problemData'
@@ -24,6 +27,7 @@ export function Editor({ pageId, content, onChange }: Props) {
   const [typewriter, setTypewriter] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
+  const [reply, setReply] = useState<{ text?: string; error?: string; busy?: boolean }>({})
   // The editor is created once, so it reads the newest page list through a ref.
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
@@ -80,9 +84,23 @@ export function Editor({ pageId, content, onChange }: Props) {
     }
   }, [typewriter, editor])
 
-  function askChat() {
-    if (!editor || !chatText.trim()) return
-    editor.chain().focus().insertContent(`\n> **Note chat:** ${chatText.trim()}\n`).run()
+  async function askChat() {
+    const question = chatText.trim()
+    if (!editor || !question || reply.busy) return
+    const note = docText(editor.getJSON()).trim()
+    if (!note) return setReply({ error: 'Write something in the note first.' })
+    setReply({ busy: true })
+    try {
+      setReply({ text: await askAi(`Answer the question using the note. Question: ${question}`, 'custom', note) })
+    } catch (error) {
+      setReply({ error: (error as Error).message })
+    }
+  }
+
+  function insertReply() {
+    if (!editor || !reply.text) return
+    editor.chain().focus().insertContentAt(editor.state.doc.content.size, textToBlocks(reply.text, pages.current.list())).run()
+    setReply({})
     setChatText('')
   }
 
@@ -171,7 +189,18 @@ export function Editor({ pageId, content, onChange }: Props) {
         {editor && <AiMenu editor={editor} pages={() => pages.current.list()} />}
         <HoverCard wrap={wrap} pages={() => pages.current} />
       </div>
-      {chatOpen && <div className="note-chat" aria-label="Chat with note"><strong>Chat with this note</strong><p>Offline chat adds your thought as a quoted note.</p><div><input value={chatText} onChange={(event) => setChatText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') askChat() }} placeholder="Ask or add a thought…" /><button type="button" onClick={askChat}>Add</button></div></div>}
+      {chatOpen && (
+        <div className="note-chat" aria-label="Chat with note">
+          <strong>Ask about this note</strong>
+          {reply.busy && <p>Thinking…</p>}
+          {reply.error && <p role="alert">{reply.error}</p>}
+          {reply.text && <><div className="note-chat-reply">{renderMarkdown(reply.text)}</div><button type="button" onClick={insertReply}>Add to note</button></>}
+          <div>
+            <input aria-label="Question" value={chatText} onChange={(event) => setChatText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void askChat() }} placeholder="Ask a question…" />
+            <button type="button" disabled={reply.busy} onClick={() => void askChat()}>Ask</button>
+          </div>
+        </div>
+      )}
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
     </>
   )

@@ -527,6 +527,16 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
       <aside className="pipeline-palette" aria-label="Pipeline cards">
         <h2>Cards</h2>
         <p>Drag a card onto the canvas.</p>
+        <p className="pipeline-palette-section">Ready-made pipelines</p>
+        <button type="button" onClick={() => addStudyPipeline(['flashcards-json', 'quiz-json', 'exam-json'])}>
+          <strong>Study Pack</strong>
+          <span>One note into flashcards, a quiz and an exam.</span>
+        </button>
+        <button type="button" onClick={() => addStudyPipeline(['todo-json'])}>
+          <strong>Note → To-dos</strong>
+          <span>Turn a note into tasks.</span>
+        </button>
+        <p className="pipeline-palette-section">Single cards</p>
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask')} onClick={() => addAt('ask')}>
           <strong>Ask</strong>
           <span>Send a prompt and connected results to AI.</span>
@@ -556,10 +566,6 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <span>Create a timed examination with a separate marking scheme.</span>
         </button>
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'quiz-json')} onClick={() => addAt('ask', undefined, 'quiz-json')}>
-          <strong>CBT Examination</strong>
-          <span>Generate a computer-based test with objective questions and answers.</span>
-        </button>
-        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'quiz-json')} onClick={() => addAt('ask', undefined, 'quiz-json')}>
           <strong>Quiz Mode</strong>
           <span>Create an interactive revision quiz with mixed difficulty.</span>
         </button>
@@ -575,15 +581,6 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <strong>To-dos</strong>
           <span>Add tasks from the content to your Tasks database.</span>
         </button>
-        <p className="pipeline-palette-section">Ready-made pipelines</p>
-        <button type="button" onClick={() => addStudyPipeline(['flashcards-json', 'quiz-json', 'exam-json'])}>
-          <strong>Study Pack</strong>
-          <span>One note into flashcards, a quiz and an exam.</span>
-        </button>
-        <button type="button" onClick={() => addStudyPipeline(['todo-json'])}>
-          <strong>Note → To-dos</strong>
-          <span>Turn a note into tasks.</span>
-        </button>
         <p className="pipeline-palette-section">For students</p>
         <button type="button" onClick={() => addAt('ask', undefined, 'study-questions')}>
           <strong>WAEC / JAMB Revision</strong>
@@ -597,10 +594,6 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
           <strong>Study Plan</strong>
           <span>Turn a syllabus or goal into a practical revision checklist.</span>
         </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'examination-questions')}>
-          <strong>Past-question Coach</strong>
-          <span>Generate exam-style practice from a topic, note, or connected card.</span>
-        </button>
         <p className="pipeline-palette-section">For organizations</p>
         <button type="button" onClick={() => addAt('ask', undefined, 'summarize')}>
           <strong>Meeting Brief</strong>
@@ -613,10 +606,6 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
         <button type="button" onClick={() => addAt('ask', undefined, 'research-assistant')}>
           <strong>Research Assistant</strong>
           <span>Organize connected material into findings, gaps, and follow-up questions.</span>
-        </button>
-        <button type="button" onClick={() => addAt('ask', undefined, 'advanced-notes')}>
-          <strong>Report / Proposal Writer</strong>
-          <span>Build a structured report or proposal from connected notes.</span>
         </button>
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'insert')} onClick={() => addAt('insert')}>
           <strong>Insert into Note</strong>

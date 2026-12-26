@@ -11,12 +11,20 @@ interface Props {
   onUpdate: (note: Note) => void
   onAddTodo: (title: string) => void
   onOpenTasks: () => void
+  onOpenPipelines: () => void
 }
 
-export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks }: Props) {
+export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipelines }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Flashcards')
   const [library, setLibrary] = useState(loadLibrary)
   const change = (next: Library) => { saveLibrary(next); setLibrary(next) }
+
+  const empty = (text: string) => (
+    <div className="plan-toolbar study-empty">
+      <span>{text}</span>
+      <button type="button" onClick={onOpenPipelines}>Open Pipelines</button>
+    </div>
+  )
 
   return (
     <div className="study-view">
@@ -24,15 +32,17 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks }: Props) {
       <nav className="plan-tabs" aria-label="Study view">
         {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
       </nav>
-      {tab === 'Flashcards' && <Flashcards library={library} onChange={change} />}
+      {tab === 'Flashcards' && (library.cards.length
+        ? <Flashcards library={library} onChange={change} />
+        : empty('No flashcards yet. Run a Flashcards card to make some.'))}
       {tab === 'Quizzes' && (library.quizzes.length
         ? library.quizzes.map((quiz) => (
           <QuizRunner key={quiz.id} quiz={quiz} onScore={(score) => change({ ...library, quizzes: library.quizzes.map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />
         ))
-        : <p className="study-empty">No quizzes yet. Run a Quiz card in Pipelines.</p>)}
+        : empty('No quizzes yet. Run a Quiz card to make one.'))}
       {tab === 'Exams' && (library.exams.length
         ? library.exams.map((exam) => <ExamPaper key={exam.id} exam={exam} />)
-        : <p className="study-empty">No exams yet. Run a Practice Exam card in Pipelines.</p>)}
+        : empty('No exams yet. Run a Practice Exam card to make one.'))}
       {tab === 'To-dos' && <Todos todos={todos} onUpdate={onUpdate} onAddTodo={onAddTodo} onOpenTasks={onOpenTasks} />}
     </div>
   )
@@ -47,7 +57,6 @@ function Flashcards({ library, onChange }: { library: Library; onChange: (next: 
   const due = dueCards<SavedCard>(matches, Date.now())
   const current = due[0]
 
-  if (!library.cards.length) return <p className="study-empty">No flashcards yet. Run a Flashcards card in Pipelines.</p>
   return (
     <>
       <div className="plan-toolbar">
@@ -133,7 +142,7 @@ function ExamPaper({ exam }: { exam: SavedExam }) {
   )
 }
 
-function Todos({ todos, onUpdate, onAddTodo, onOpenTasks }: Props) {
+function Todos({ todos, onUpdate, onAddTodo, onOpenTasks }: Omit<Props, 'onOpenPipelines'>) {
   const [title, setTitle] = useState('')
   return (
     <>

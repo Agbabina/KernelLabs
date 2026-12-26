@@ -1103,3 +1103,12 @@ scroll-behavior: auto !important;
 .study-empty { color: var(--muted); }
 .study-todo { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .study-todo small { margin-left: auto; color: var(--muted); }
+
+.note-chat .note-chat-reply { display: block; max-height: 40vh; overflow: auto; }
+.format-toolbar { flex-wrap: wrap; height: auto; }
+.format-toolbar button, .format-toolbar select { white-space: nowrap; flex: none; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 180px minmax(0, 1fr); }
+  .pipeline-page-header, .pipeline-board-controls { flex-wrap: wrap; }
+  .plan-blocking { grid-template-columns: 1fr; }
+}
