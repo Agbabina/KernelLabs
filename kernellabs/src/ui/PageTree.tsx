@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookOpen, Database, FileText } from 'lucide-react'
+import { ChevronDown, ChevronRight, Database, FileText, BookOpen } from 'lucide-react'
 import type { Note } from '../storage/types'
 
 interface Props { notes: Note[]; activeId: string; onOpen: (id: string) => void; onAdd: (parentId: string) => void }
@@ -36,7 +36,7 @@ export function PageTree({ notes, activeId, onOpen, onAdd }: Props) {
         <div key={n.id}>
           <div className="row" data-active={n.id === activeId} style={{ '--depth': depth } as React.CSSProperties}>
             <button className="small" disabled={!hasChildren} aria-label={open ? 'Collapse' : 'Expand'} onClick={() => setOpen(n.id, !open)}>
-              {hasChildren ? (open ? '▾' : '▸') : '·'}
+              {hasChildren ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="row-leaf" />}
             </button>
             <button className="title" aria-current={n.id === activeId} onClick={() => onOpen(n.id)}>
               {n.kind === 'book' ? <BookOpen size={14} /> : n.kind === 'database' ? <Database size={14} /> : <FileText size={14} />}
