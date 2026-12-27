@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { DatabaseProperty, Note } from '../storage/types'
+import { Choice } from './Choice'
+import { QuickTask, type QuickAdd } from './QuickTask'
 import { filterAndSortRows, type PrioritySort } from './databaseRows'
 import { BoardView, CalendarView, TimeBlockView } from './PlanningViews'
 
@@ -13,6 +15,10 @@ const DEFAULT_PROPERTIES: DatabaseProperty[] = [
 const STATUSES = ['Not started', 'In progress', 'Review', 'Done', 'Blocked']
 const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent']
 const COLORS = ['blue', 'yellow', 'purple', 'green', 'red']
+const SUGGESTED: Partial<Record<DatabaseProperty['type'], string[]>> = {
+  area: ['General', 'School', 'Personal'],
+  subject: ['Maths', 'English', 'Physics', 'Chemistry', 'Biology'],
+}
 const VIEWS = ['Table', 'Board', 'Calendar', 'Time blocks'] as const
 
 interface Props {
@@ -21,6 +27,7 @@ interface Props {
   trashedRows: Note[]
   onUpdate: (note: Note) => void
   onAddRow: () => void
+  onQuickAdd: QuickAdd
   onTrashRow: (note: Note) => void
   onRestoreRow: (note: Note) => void
   onDeleteRow?: (note: Note) => void
@@ -53,7 +60,7 @@ function propertyColor(type: DatabaseProperty['type'], value: string, rowId: str
   return COLORS[colorIndex(`${rowId}:${value}`)]
 }
 
-export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onTrashRow, onRestoreRow, onDeleteRow, onAddProperty }: Props) {
+export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onQuickAdd, onTrashRow, onRestoreRow, onDeleteRow, onAddProperty }: Props) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sort, setSort] = useState<PrioritySort>('high')
@@ -76,6 +83,17 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
     })
   }
 
+  // Everything already used in a column is offered again.
+  const choices = (property: DatabaseProperty) => [...new Set([
+    ...(SUGGESTED[property.type] ?? []),
+    ...rows.map((row) => row.properties?.[property.key] ?? '').filter(Boolean),
+  ])]
+
+  function removeProperty(property: DatabaseProperty) {
+    if (!window.confirm(`Hide the “${property.name}” column?`)) return
+    onUpdate({ ...database, databaseProperties: properties.filter((p) => p.key !== property.key), updatedAt: Date.now() })
+  }
+
   function addProperty(event: React.FormEvent) {
     event.preventDefault()
     const name = propertyName.trim()
@@ -96,7 +114,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
             value={database.title}
             onChange={(event) => onUpdate({ ...database, title: event.target.value, updatedAt: Date.now() })}
           />
-          <p className="database-description">Rows are records. Edit their fields directly in the table.</p>
+          <p className="database-description">Type below and press Enter. Shortcuts: !high  #School  today  tomorrow</p>
         </div>
         <div className="database-header-actions">
           <button
@@ -149,7 +167,8 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
         </div>
       )}
 
-      {!showTrash && view === 'Board' && <BoardView rows={visibleRows} onUpdate={onUpdate} />}
+      {!showTrash && view === 'Table' && <QuickTask label={database.databaseType === 'tasks' ? 'Quick task…' : 'Quick row…'} onAdd={onQuickAdd} />}
+      {!showTrash && view === 'Board' && <BoardView rows={visibleRows} onUpdate={onUpdate} onAdd={onQuickAdd} />}
       {!showTrash && view === 'Calendar' && <CalendarView rows={visibleRows} onUpdate={onUpdate} />}
       {!showTrash && view === 'Time blocks' && <TimeBlockView rows={visibleRows} onUpdate={onUpdate} />}
 
@@ -176,7 +195,12 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
               <thead>
                 <tr>
                   <th scope="col">Title</th>
-                  {properties.map((property) => <th scope="col" key={property.key}>{property.name}</th>)}
+                  {properties.map((property) => (
+                    <th scope="col" key={property.key}>
+                      {property.name}
+                      {property.type === 'text' && <button type="button" className="database-hide-column" aria-label={`Hide ${property.name} column`} onClick={() => removeProperty(property)}>×</button>}
+                    </th>
+                  ))}
                   <th scope="col">Action</th>
                 </tr>
               </thead>
@@ -213,14 +237,13 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                       }
                       return (
                         <td key={property.key}>
-                          <span className="database-tag" data-color={color}>
-                            <input
-                              aria-label={`${property.name} for ${row.title}`}
-                              value={value}
-                              placeholder="Add value"
-                              onChange={(event) => updateProperty(row, property.key, event.target.value)}
-                            />
-                          </span>
+                          <Choice
+                            value={value}
+                            options={choices(property)}
+                            color={value ? color : undefined}
+                            label={`${property.name} for ${row.title}`}
+                            onChange={(next) => updateProperty(row, property.key, next)}
+                          />
                         </td>
                       )
                     })}

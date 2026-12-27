@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import type { Note } from '../storage/types'
+import { QuickTask, type QuickAdd } from './QuickTask'
 import { BOARD_COLUMNS, DURATIONS, HOURS, dayKey, hourSlot, monthDays, patchRow } from './planning'
 
 const DRAG = 'application/kernellabs-row'
@@ -28,24 +29,35 @@ function dropProps(rows: Note[], drop: (row: Note) => void) {
   }
 }
 
-export function BoardView({ rows, onUpdate }: Props) {
+export function BoardView({ rows, onUpdate, onAdd }: Props & { onAdd: QuickAdd }) {
   const move = (row: Note, status: string) => onUpdate(patchRow(row, { status }))
+  const columns = BOARD_COLUMNS.filter((status) => status || rows.some((row) => !row.properties?.status))
   return (
     <div className="plan-board">
-      {BOARD_COLUMNS.map((status) => {
+      {columns.map((status) => {
         const inColumn = rows.filter((row) => (row.properties?.status ?? '') === status)
         const name = status || 'No status'
         return (
-          <section key={name} className="plan-column" aria-label={name} {...dropProps(rows, (row) => move(row, status))}>
+          <section key={name} className="plan-column" data-status={name} aria-label={name} {...dropProps(rows, (row) => move(row, status))}>
             <h3>{name} <span>{inColumn.length}</span></h3>
-            {inColumn.map((row) => (
-              <article key={row.id} className="plan-card" {...dragProps(row)}>
-                <strong>{row.title || 'Untitled'}</strong>
-                <select aria-label={`Move ${row.title}`} value={status} onChange={(event) => move(row, event.target.value)}>
-                  {BOARD_COLUMNS.map((option) => <option key={option} value={option}>{option || 'No status'}</option>)}
-                </select>
-              </article>
-            ))}
+            {inColumn.map((row) => {
+              const { priority, area, subject, date } = row.properties ?? {}
+              return (
+                <article key={row.id} className="plan-card" data-priority={priority} {...dragProps(row)}>
+                  <strong>{row.title || 'Untitled'}</strong>
+                  <p className="plan-tags">
+                    {[priority !== 'Normal' && priority, area !== 'General' && area, subject, date].filter(Boolean).map((tag, i) => <span key={i}>{tag}</span>)}
+                  </p>
+                  <div className="plan-card-actions">
+                    <select aria-label={`Move ${row.title}`} value={status} onChange={(event) => move(row, event.target.value)}>
+                      {BOARD_COLUMNS.map((option) => <option key={option} value={option}>{option || 'No status'}</option>)}
+                    </select>
+                    {status !== 'Done' && <button type="button" aria-label={`Finish ${row.title}`} onClick={() => move(row, 'Done')}>✓</button>}
+                  </div>
+                </article>
+              )
+            })}
+            <QuickTask label={`Add to ${name}`} extra={{ status }} onAdd={onAdd} />
           </section>
         )
       })}

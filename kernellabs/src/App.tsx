@@ -728,6 +728,10 @@ export default function App() {
             trashedRows={notes.filter((note) => note.databaseId === active.id && Boolean(note.deletedAt))}
             onUpdate={update}
             onAddRow={() => addRow(active.id, false)}
+            onQuickAdd={(title, properties) => {
+              const row = { ...blank(active.id, title), kind: 'database-row' as const, databaseId: active.id, properties: { area: 'General', status: 'Not started', priority: 'Normal', ...properties } }
+              saveCapture([row])
+            }}
             onTrashRow={trashRow}
             onRestoreRow={restoreRow}
             onDeleteRow={deleteRowPermanently}

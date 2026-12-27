@@ -252,8 +252,8 @@ aside .action { display: flex; justify-content: space-between; align-items: cent
   width: 56px;
   height: 56px;
   place-items: center;
-  color: white;
-  background: #2f6fd0;
+  color: var(--on-accent);
+  background: var(--accent);
   border: 0;
   border-radius: 50%;
   box-shadow: 0 6px 20px #0004;
@@ -302,7 +302,7 @@ aside .action { display: flex; justify-content: space-between; align-items: cent
   border-radius: 8px;
   font: 14px/1.5 var(--editor-font);
 }
-.quick-capture-input:focus { outline: 2px solid color-mix(in srgb, #2f6fd0 50%, transparent); }
+.quick-capture-input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); }
 .quick-capture-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .quick-capture-actions button, .quick-capture-confirm button {
   padding: 7px 10px;
@@ -313,9 +313,9 @@ aside .action { display: flex; justify-content: space-between; align-items: cent
   cursor: pointer;
 }
 .quick-capture-actions .quick-capture-save, .quick-capture-confirm .quick-capture-save {
-  color: white;
-  background: #2f6fd0;
-  border-color: #2f6fd0;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .quick-capture-status, .quick-capture-error { margin: 10px 0 0; font-size: 13px; }
 .quick-capture-status { color: var(--accent); }
@@ -922,8 +922,8 @@ math-field {
   cursor: pointer;
   transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, transform 100ms ease;
 }
-.database-primary { color: white; background: #2f6fd0; border-color: #2f6fd0; }
-.database-primary:hover { background: #255eb8; }
+.database-primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.database-primary:hover { filter: brightness(1.08); }
 .database-view-toggle { color: var(--muted); }
 .database-view-toggle:hover { color: var(--text); background: var(--hover); }
 .database-primary:active, .database-add-property button:active { transform: scale(0.97); }
@@ -1171,3 +1171,25 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   .study-view { padding: 16px; }
   .study-item { flex-direction: column; align-items: stretch; }
 }
+
+/* Quick tasks, board and columns */
+.quick-task { display: flex; gap: 6px; margin: 0 0 10px; }
+.quick-task input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); }
+.quick-task button { min-height: 42px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.quick-task button:disabled { opacity: 0.45; cursor: default; }
+.database-hide-column { margin-left: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.plan-board { scroll-snap-type: x proximity; padding-bottom: 8px; }
+.plan-board .plan-column { flex: 0 0 240px; scroll-snap-align: start; background: var(--hover); }
+.plan-board .plan-card { background: var(--side); border-left: 4px solid var(--line); }
+.plan-board .plan-card[data-priority='High'] { border-left-color: #d98a1f; }
+.plan-board .plan-card[data-priority='Urgent'] { border-left-color: #c0314b; }
+.plan-board .plan-column[data-status='Done'] .plan-card { border-left-color: var(--answer); }
+.plan-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; font-size: 11px; color: var(--muted); }
+.plan-tags span { padding: 1px 8px; border-radius: 99px; background: var(--hover); }
+.plan-card-actions { display: flex; gap: 6px; }
+.plan-card-actions select { flex: 1; min-width: 0; min-height: 36px; }
+.plan-card-actions button { min-width: 36px; min-height: 36px; border: 1px solid var(--answer); border-radius: 6px; background: none; color: var(--answer); cursor: pointer; }
+.plan-board .quick-task { margin: 6px 0 0; }
+@media (max-width: 640px) { .plan-board .plan-column { flex-basis: 82%; } }
+.plan-card select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+.database-value-select:not([data-color]) { background: var(--bg); color: var(--text); }
