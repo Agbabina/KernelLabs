@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import { blockText } from '../blocks/templates'
 import { upsertPipelineResult, type PipelineResult } from './results'
 
 /** A note as Markdown-like text, so a Note card can feed it to other cards. */
@@ -8,6 +9,7 @@ export function noteToText(node: JSONContent): string {
   if (node.type === 'blockMath') return `$$${node.attrs?.latex ?? ''}$$`
   if (node.type === 'pageLink') return node.attrs?.label ?? ''
   if (node.type === 'pipelineResult') return node.attrs?.markdown ?? ''
+  if (node.type === 'customBlock') return blockText(node.attrs?.data)
   if (node.type === 'hardBreak') return '\n'
   const inline = node.content?.some((c) => c.type === 'text' || c.type === 'inlineMath' || c.type === 'pageLink')
   const text = (node.content ?? []).map(noteToText).join(inline ? '' : '\n')

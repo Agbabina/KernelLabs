@@ -1,4 +1,6 @@
 import type { Editor, Range } from '@tiptap/core'
+import { insertCustomBlock } from '../blocks/insert'
+import { allTemplates } from '../blocks/templates'
 import { createEmptyProblem } from './problemData'
 
 export interface SlashCommand {
@@ -46,5 +48,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { title: 'Divider', keywords: 'hr line', run: (e, r) => at(e, r).setHorizontalRule().run() },
 ]
 
+export const NEW_BLOCK = 'vord:new-block'
+
+// Read each time, so a block made a moment ago is already in the menu.
+const blockCommands = (): SlashCommand[] => [
+  ...allTemplates().map((t) => ({ title: t.name, keywords: 'block template custom', run: (e: Editor, r: Range) => { at(e, r).run(); insertCustomBlock(e, t) } })),
+  { title: 'Make your own block', keywords: 'new custom template', run: (e, r) => { at(e, r).run(); window.dispatchEvent(new Event(NEW_BLOCK)) } },
+]
+
 export const filterCommands = (query: string) =>
-  SLASH_COMMANDS.filter((c) => `${c.title} ${c.keywords}`.toLowerCase().includes(query.toLowerCase()))
+  [...SLASH_COMMANDS, ...blockCommands()].filter((c) => `${c.title} ${c.keywords}`.toLowerCase().includes(query.toLowerCase()))

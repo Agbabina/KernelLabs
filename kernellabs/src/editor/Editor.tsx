@@ -10,6 +10,10 @@ import { BlockHandle, dropHandlers } from './BlockHandle'
 import { HoverCard } from './HoverCard'
 import { createEmptyProblem } from './problemData'
 import { PagesContext } from './pages'
+import { BlockMaker } from '../blocks/BlockMaker'
+import { insertCustomBlock } from '../blocks/insert'
+import { allTemplates } from '../blocks/templates'
+import { NEW_BLOCK } from './commands'
 import { createExtensions, type MathTarget } from './extensions'
 import { MathDialog } from './MathDialog'
 
@@ -22,6 +26,7 @@ interface Props { pageId: string; content: JSONContent; onChange: (content: JSON
 export function Editor({ pageId, content, onChange }: Props) {
   const [math, setMath] = useState<MathTarget | null>(null)
   const [insertBlock, setInsertBlock] = useState('')
+  const [making, setMaking] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const [wrap, setWrap] = useState<HTMLDivElement | null>(null)
   const [typewriter, setTypewriter] = useState(false)
@@ -58,6 +63,12 @@ export function Editor({ pageId, content, onChange }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    const open = () => setMaking(true)
+    window.addEventListener(NEW_BLOCK, open)
+    return () => window.removeEventListener(NEW_BLOCK, open)
   }, [])
 
   // Focus mode hides the rest of the app.
@@ -156,6 +167,11 @@ export function Editor({ pageId, content, onChange }: Props) {
       chain.setCallout({ type: 'example' }).run()
     } else if (value === 'hint') {
       chain.setCallout({ type: 'tip' }).run()
+    } else if (value === 'new') {
+      setMaking(true)
+    } else {
+      const template = allTemplates().find((t) => t.id === value)
+      if (template && editor) insertCustomBlock(editor, template)
     }
     setInsertBlock('')
   }
@@ -188,6 +204,8 @@ export function Editor({ pageId, content, onChange }: Props) {
           <option value="problem">Problem</option>
           <option value="exercise">Exercise callout</option>
           <option value="hint">Hint callout</option>
+          {allTemplates().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <option value="new">Make your own…</option>
         </select>
         <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
       </div>
@@ -215,6 +233,12 @@ export function Editor({ pageId, content, onChange }: Props) {
             <button type="button" disabled={reply.busy} onClick={() => void askChat()}>Ask</button>
           </div>
         </div>
+      )}
+      {making && (
+        <BlockMaker
+          onClose={() => setMaking(false)}
+          onDone={(template) => { setMaking(false); if (editor) insertCustomBlock(editor, template) }}
+        />
       )}
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
     </>

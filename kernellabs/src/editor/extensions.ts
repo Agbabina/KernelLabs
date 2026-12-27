@@ -22,6 +22,7 @@ import { Callout } from './Callout'
 import { PipelineResultBlock } from '../pipelines/PipelineResult'
 import { createTaskItem } from './TaskItem'
 import { BlockSelection } from './blocks'
+import { CustomBlock } from '../blocks/CustomBlock'
 import { CurrentBlock, Hashtags } from './tags'
 import { ToggleHeading } from './ToggleHeading'
 
@@ -130,6 +131,7 @@ export interface MathTarget { type: 'inlineMath' | 'blockMath'; pos: number; lat
 export const createExtensions = (editMath: (target: MathTarget) => void, pages: () => PagesApi, pageId: string) => [
     Callout,
     ProblemBlock,
+    CustomBlock,
     PipelineResultBlock,
   PageLink.configure({ pages }),
   StarterKit.configure({ codeBlock: false, heading: false }),

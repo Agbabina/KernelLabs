@@ -1,0 +1,16 @@
+.custom-block { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--block); border-radius: 10px; background: var(--side); }
+.custom-block header { display: flex; justify-content: space-between; align-items: center; color: var(--block); }
+.custom-block header button { min-width: 36px; min-height: 36px; border: 0; background: none; cursor: pointer; color: var(--muted); }
+.custom-field { margin-top: 8px; }
+.custom-field > span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.custom-field textarea, .custom-field math-field { display: block; width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+.custom-field textarea { resize: vertical; field-sizing: content; font: 16px/1.5 var(--editor-font); }
+.custom-field math-field { font-size: 20px; }
+.custom-field math-field::part(menu-toggle) { display: none; }
+.block-maker { display: flex; flex-direction: column; gap: 10px; max-height: 85dvh; overflow: auto; width: min(440px, 94vw); }
+.block-maker input, .block-maker select, .block-maker button { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; }
+.block-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.block-row input, .block-row span { flex: 1; min-width: 0; }
+.block-colors { display: flex; gap: 10px; }
+.block-maker .block-colors button { width: 40px; padding: 0; border-radius: 50%; }
+.block-maker .block-colors button[aria-checked='true'] { outline: 3px solid var(--text); outline-offset: 2px; }
