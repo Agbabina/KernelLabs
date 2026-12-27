@@ -37,6 +37,7 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
   const counts: Record<(typeof TABS)[number], number> = {
     Flashcards: library.cards.length,
     Quizzes: library.quizzes.length,
+    CBTs: (library.cbts ?? []).length,
     Exams: library.exams.length,
     'To-dos': todos.filter((todo) => todo.properties?.status !== 'Done').length,
   }
@@ -190,6 +191,8 @@ function QuizRunner({ quiz, onScore, cbt = false }: { quiz: SavedQuiz; onScore: 
 
 function ExamPaper({ exam }: { exam: SavedExam }) {
   const [marking, setMarking] = useState(false)
+  const [endsAt, setEndsAt] = useState<number | null>(null)
+  const [given, setGiven] = useState<Record<number, number>>({})
   const total = exam.questions.reduce((sum, q) => sum + q.marks, 0)
   const scored = Object.values(given).reduce((sum, mark) => sum + mark, 0)
   const left = useCountdown(endsAt)
@@ -197,15 +200,28 @@ function ExamPaper({ exam }: { exam: SavedExam }) {
   return (
     <details className="study-card">
       <summary>{exam.title} · {total} marks</summary>
+      <div className="plan-toolbar">
+        {endsAt === null
+          ? <button type="button" onClick={() => { setMarking(false); setEndsAt(Date.now() + Math.max(10, total) * 60_000) }}>Start timed exam ({Math.max(10, total)} min)</button>
+          : <><strong className="cbt-timer">{over ? 'Time is up' : clock(left)}</strong><button type="button" onClick={() => { setEndsAt(null); setMarking(true) }}>Finish and mark</button></>}
+      </div>
       {exam.questions.map((q, i) => (
         <section key={i}>
           <strong>{i + 1}. ({q.marks} marks, {q.difficulty})</strong>
           {renderMarkdown(q.question)}
-          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} />
-          {marking && <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>}
+          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} readOnly={over} />
+          {marking && (
+            <div>
+              <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>
+              <label>Your marks <input type="number" min={0} max={q.marks} value={given[i] ?? ''} onChange={(event) => setGiven({ ...given, [i]: Math.min(q.marks, Math.max(0, Number(event.target.value))) })} /> / {q.marks}</label>
+            </div>
+          )}
         </section>
       ))}
-      <div className="plan-toolbar"><button type="button" onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button></div>
+      <div className="plan-toolbar">
+        <button type="button" disabled={endsAt !== null} onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button>
+        {marking && <strong>Score: {scored} / {total}</strong>}
+      </div>
     </details>
   )
 }
