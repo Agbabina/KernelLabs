@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
+import { CalendarDays, Clock, Columns3, ListTodo, Plus, RotateCcw, Table2, Trash2 } from 'lucide-react'
 import type { DatabaseProperty, Note } from '../storage/types'
 import { Choice } from './Choice'
-import { QuickTask, type QuickAdd } from './QuickTask'
+import { QuickTask, type QuickAdd } from './QuickTask.tsx'
 import { filterAndSortRows, type PrioritySort } from './databaseRows'
 import { BoardView, CalendarView, TimeBlockView } from './PlanningViews'
+import { fadeUp } from './motion'
 
 const DEFAULT_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
@@ -19,7 +21,14 @@ const SUGGESTED: Partial<Record<DatabaseProperty['type'], string[]>> = {
   area: ['General', 'School', 'Personal'],
   subject: ['Maths', 'English', 'Physics', 'Chemistry', 'Biology'],
 }
-const VIEWS = ['Table', 'Board', 'Calendar', 'Time blocks'] as const
+const VIEWS = [
+  { name: 'List', icon: ListTodo },
+  { name: 'Table', icon: Table2 },
+  { name: 'Board', icon: Columns3 },
+  { name: 'Calendar', icon: CalendarDays },
+  { name: 'Time blocks', icon: Clock },
+] as const
+const PROPERTY_TYPES: DatabaseProperty['type'][] = ['text', 'area', 'subject', 'status', 'priority', 'date']
 
 interface Props {
   database: Note
@@ -66,8 +75,9 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
   const [sort, setSort] = useState<PrioritySort>('high')
   const [addingProperty, setAddingProperty] = useState(false)
   const [propertyName, setPropertyName] = useState('')
+  const [propertyType, setPropertyType] = useState<DatabaseProperty['type']>('text')
   const [showTrash, setShowTrash] = useState(false)
-  const [view, setView] = useState<(typeof VIEWS)[number]>('Table')
+  const [view, setView] = useState<(typeof VIEWS)[number]['name']>((database.databaseType === 'tasks' ? 'List' : 'Table'))
   const properties = database.databaseProperties ?? DEFAULT_PROPERTIES
 
   const visibleRows = useMemo(
@@ -81,6 +91,10 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
       properties: { ...row.properties, [key]: value },
       updatedAt: Date.now(),
     })
+  }
+
+  function toggleDone(row: Note) {
+    updateProperty(row, 'status', row.properties?.status === 'Done' ? 'Not started' : 'Done')
   }
 
   // Everything already used in a column is offered again.
@@ -103,23 +117,36 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
     event.preventDefault()
     const name = propertyName.trim()
     if (!name) return
-    onAddProperty({ key: crypto.randomUUID(), name, type: 'text' })
+    onAddProperty({ key: crypto.randomUUID(), name, type: propertyType })
     setPropertyName('')
+    setPropertyType('text')
     setAddingProperty(false)
   }
+
+  function pickView(name: (typeof VIEWS)[number]['name']) {
+    setView(name)
+    fadeUp('.database-stage')
+  }
+
+  const isTaskDatabase = database.databaseType === 'tasks'
+  const openCount = visibleRows.filter((row) => row.properties?.status !== 'Done').length
 
   return (
     <section className="database-view" aria-label={`${database.title} database`}>
       <header className="database-header">
         <div>
-          <p className="database-eyebrow">{database.title.toLowerCase().includes('task') ? 'TASK DATABASE' : 'DATABASE'}</p>
+          <p className="database-eyebrow">{isTaskDatabase ? 'TASK DATABASE' : 'DATABASE'}</p>
           <h1><input
             className="database-heading-input"
             aria-label="Database title"
             value={database.title}
             onChange={(event) => onUpdate({ ...database, title: event.target.value, updatedAt: Date.now() })}
           /></h1>
-          <p className="database-description">Type below and press Enter. Shortcuts: !high  #School  today  tomorrow</p>
+          <p className="database-description">
+            {isTaskDatabase
+              ? `${openCount} open · ${visibleRows.length} shown. Quick entry below — shortcuts: !high #School today tomorrow`
+              : 'Type below and press Enter. Shortcuts: !high  #School  today  tomorrow'}
+          </p>
         </div>
         <div className="database-header-actions">
           <button
@@ -128,20 +155,22 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
             aria-pressed={showTrash}
             onClick={() => setShowTrash((showing) => !showing)}
           >
-            {showTrash ? 'Back to database' : `Trash (${trashedRows.length})`}
+            {showTrash ? <><RotateCcw size={15} /> Back to database</> : <><Trash2 size={15} /> Trash{trashedRows.length ? ` (${trashedRows.length})` : ''}</>}
           </button>
           {!showTrash && (
             <button className="database-primary" type="button" onClick={onAddRow}>
-              + {database.title.toLowerCase().includes('task') ? 'Add task' : 'Add row'}
+              <Plus size={15} /> {isTaskDatabase ? 'Add task' : 'Add row'}
             </button>
           )}
         </div>
       </header>
 
       {!showTrash && (
-        <nav className="plan-tabs" aria-label="Database view">
-          {VIEWS.map((name) => (
-            <button key={name} type="button" aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>
+        <nav className="plan-tabs database-tabs" aria-label="Database view">
+          {VIEWS.map(({ name, icon: Icon }) => (
+            <button key={name} type="button" aria-pressed={view === name} onClick={() => pickView(name)}>
+              <Icon size={14} /> {name}
+            </button>
           ))}
         </nav>
       )}
@@ -150,7 +179,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
         <div className="database-controls">
           <input
             aria-label="Filter database rows"
-            placeholder="Filter rows..."
+            placeholder="Filter rows…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -172,10 +201,68 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
         </div>
       )}
 
-      {!showTrash && view === 'Table' && <QuickTask label={database.databaseType === 'tasks' ? 'Quick task…' : 'Quick row…'} onAdd={onQuickAdd} />}
-      {!showTrash && view === 'Board' && <BoardView rows={visibleRows} onUpdate={onUpdate} onAdd={onQuickAdd} />}
-      {!showTrash && view === 'Calendar' && <CalendarView rows={visibleRows} onUpdate={onUpdate} />}
-      {!showTrash && view === 'Time blocks' && <TimeBlockView rows={visibleRows} onUpdate={onUpdate} />}
+      <div className="database-stage">
+        {!showTrash && view === 'List' && (
+          <div className="database-todo">
+            <QuickTask label={isTaskDatabase ? 'Add a task…  !high  #area  tomorrow' : 'Quick row…'} onAdd={onQuickAdd} />
+            <ul className="database-todo-list">
+              {visibleRows.map((row) => (
+                <li className="database-todo-item" data-done={row.properties?.status === 'Done'} key={row.id}>
+                  <button
+                    type="button"
+                    className="database-todo-check"
+                    aria-label={row.properties?.status === 'Done' ? `Reopen ${row.title}` : `Complete ${row.title}`}
+                    aria-pressed={row.properties?.status === 'Done'}
+                    onClick={() => toggleDone(row)}
+                  />
+                  <input
+                    className="database-todo-title"
+                    aria-label={`Title for ${row.title}`}
+                    value={row.title}
+                    onChange={(event) => onUpdate({ ...row, title: event.target.value, updatedAt: Date.now() })}
+                  />
+                  <span className="database-todo-meta">
+                    {(['area', 'subject'] as const).map((key) => {
+                      const property = properties.find((item) => item.key === key)
+                      const value = row.properties?.[key]
+                      if (!property || !value || value === 'General') return null
+                      return <span className="database-todo-chip" key={key}>{value}</span>
+                    })}
+                    {row.properties?.date && <span className="database-todo-chip" data-kind="date">{row.properties.date}</span>}
+                    <span className="database-todo-chip" data-priority={row.properties?.priority ?? 'Normal'}>{row.properties?.priority ?? 'Normal'}</span>
+                    <span className="database-todo-status" data-status={row.properties?.status ?? 'Not started'}>{row.properties?.status ?? 'Not started'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="database-todo-remove"
+                    aria-label={`Move ${row.title} to trash`}
+                    title="Move to trash"
+                    onClick={() => onTrashRow(row)}
+                  ><Trash2 size={14} /></button>
+                </li>
+              ))}
+              {!visibleRows.length && (
+                <li className="database-todo-empty">
+                  {rows.length === 0
+                    ? (isTaskDatabase ? 'No tasks yet. Add your first task above.' : 'No rows yet. Add your first row above.')
+                    : 'No matching rows. Add a task or change the filters.'}
+                </li>
+              )}
+            </ul>
+            <footer className="database-todo-footer">
+              <span>{openCount} open · {visibleRows.length - openCount} done</span>
+              <button type="button" className="database-todo-clear" onClick={() => {
+                for (const row of visibleRows.filter((item) => item.properties?.status === 'Done')) onTrashRow(row)
+              }}>Clear completed</button>
+            </footer>
+          </div>
+        )}
+
+        {!showTrash && view === 'Table' && <QuickTask label={isTaskDatabase ? 'Quick task…' : 'Quick row…'} onAdd={onQuickAdd} />}
+        {!showTrash && view === 'Board' && <BoardView rows={visibleRows} onUpdate={onUpdate} onAdd={onQuickAdd} />}
+        {!showTrash && view === 'Calendar' && <CalendarView rows={visibleRows} onUpdate={onUpdate} />}
+        {!showTrash && view === 'Time blocks' && <TimeBlockView rows={visibleRows} onUpdate={onUpdate} />}
+      </div>
 
       <div className="database-table-wrap" hidden={!showTrash && view !== 'Table'}>
         <table className="database-table">
@@ -189,10 +276,13 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                   <tr key={row.id}>
                     <td>{row.title}</td>
                     <td>{row.deletedAt ? new Date(row.deletedAt).toLocaleString() : ''}</td>
-                    <td><button className="database-row-action" type="button" onClick={() => onRestoreRow(row)}>Restore</button>{onDeleteRow && <button className="database-row-action database-danger" type="button" onClick={() => { if (window.confirm(`Delete “${row.title}” permanently?`)) onDeleteRow(row) }}>Delete permanently</button>}</td>
+                    <td><div className="database-row-actions">
+                      <button className="database-row-action" type="button" onClick={() => onRestoreRow(row)}><RotateCcw size={13} /> Restore</button>
+                      {onDeleteRow && <button className="database-row-action database-danger" type="button" onClick={() => { if (window.confirm(`Delete “${row.title}” permanently?`)) onDeleteRow(row) }}>Delete permanently</button>}
+                    </div></td>
                   </tr>
                 ))}
-                {!trashedRows.length && <tr><td className="database-empty" colSpan={3}>Trash is empty.</td></tr>}
+                {!trashedRows.length && <tr><td className="database-empty" colSpan={3}>Trash is empty. Deleted rows appear here first.</td></tr>}
               </tbody>
             </>
           ) : (
@@ -259,8 +349,8 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                     })}
                     <td>
                       <div className="database-row-actions">
-                        <button className="database-row-action" type="button" onClick={() => onTrashRow(row)}>Move to trash</button>
-                        {onDeleteRow && <button className="database-row-action database-danger" type="button" onClick={() => { if (window.confirm(`Delete “${row.title || 'Untitled'}” permanently?`)) onDeleteRow(row) }}>Delete</button>}
+                        <button className="database-row-action database-row-icon" type="button" title="Move to trash" aria-label={`Move ${row.title} to trash`} onClick={() => onTrashRow(row)}><Trash2 size={14} /></button>
+                        {onDeleteRow && <button className="database-row-action database-row-icon database-danger" type="button" title="Delete permanently" aria-label={`Delete ${row.title} permanently`} onClick={() => { if (window.confirm(`Delete “${row.title || 'Untitled'}” permanently?`)) onDeleteRow(row) }}>×</button>}
                       </div>
                     </td>
                   </tr>
@@ -268,7 +358,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                 {!visibleRows.length && (
                   <tr>
                     <td className="database-empty" colSpan={properties.length + 2}>
-                      {rows.length === 0 && database.databaseType === 'tasks'
+                      {rows.length === 0 && isTaskDatabase
                         ? 'No tasks yet. Add a task to get started.'
                         : rows.length === 0
                           ? 'No rows yet. Add a row to get started.'
@@ -285,7 +375,7 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
       <div className="database-footer">
         {!showTrash && (
           <>
-            <button type="button" className="database-add-row" onClick={onAddRow}>+ Add row</button>
+            <button type="button" className="database-add-row" onClick={onAddRow}><Plus size={14} /> Add row</button>
             {addingProperty ? (
               <form className="database-add-property" onSubmit={addProperty}>
                 <input
@@ -295,6 +385,12 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                   value={propertyName}
                   onChange={(event) => setPropertyName(event.target.value)}
                 />
+                <select aria-label="New property type" value={propertyType} onChange={(event) => {
+                  const value = event.target.value
+                  if (PROPERTY_TYPES.includes(value as DatabaseProperty['type'])) setPropertyType(value as DatabaseProperty['type'])
+                }}>
+                  {PROPERTY_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
                 <button type="submit">Add property</button>
                 <button type="button" onClick={() => { setAddingProperty(false); setPropertyName('') }}>Cancel</button>
               </form>
