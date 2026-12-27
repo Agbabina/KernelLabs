@@ -18,7 +18,12 @@ export function loadLibrary(): Library {
   }
 }
 
-export const saveLibrary = (library: Library) => localStorage.setItem(KEY, JSON.stringify(library))
+export const LIBRARY_CHANGED = 'vord:library'
+
+export function saveLibrary(library: Library) {
+  localStorage.setItem(KEY, JSON.stringify(library))
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(LIBRARY_CHANGED))
+}
 
 /** Running a pipeline card again replaces its set; unchanged flashcards keep their review date. */
 export function addResult(library: Library, source: string, result: StudyResult): Library {

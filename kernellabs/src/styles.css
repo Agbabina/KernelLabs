@@ -1117,3 +1117,45 @@ scroll-behavior: auto !important;
 .table-tools button { padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 12px; cursor: pointer; }
 .pipeline-result-body table { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .pipeline-result-body th, .pipeline-result-body td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+
+/* Study corner */
+.study-view { margin: 0 auto; }
+.study-view .plan-tabs { flex-wrap: wrap; margin: 16px 0; }
+.study-count { margin-left: 4px; opacity: .7; font-size: 12px; }
+.study-card { background: var(--side); border-radius: 12px; }
+.study-review { min-height: 180px; padding: 24px; text-align: center; font-size: 18px; }
+.study-item { display: flex; gap: 10px; align-items: flex-start; }
+.study-item > .study-card { flex: 1; }
+button.primary, .study-card button.primary { padding: 8px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+.study-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; font-size: 12px; }
+.study-actions button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.study-actions button:hover:not(:disabled) { border-color: var(--accent); }
+.study-actions p { width: 100%; margin: 0; }
+
+/* CBT mode */
+.cbt { position: fixed; inset: 0; z-index: 50; overflow: auto; background: var(--bg); color: var(--text); }
+.cbt-bar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--side); }
+.cbt-body { max-width: 720px; margin: 0 auto; padding: 20px; }
+.cbt-centre { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.cbt button:not(.primary) { padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cbt button:disabled { opacity: .4; cursor: default; }
+.cbt-timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; }
+.cbt-low { color: #c13e3a; }
+.cbt-options { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+.cbt .cbt-options button { display: flex; gap: 12px; align-items: center; text-align: left; padding: 12px; }
+.cbt .cbt-options button[aria-checked='true'] { border-color: var(--accent); background: var(--hover); }
+.cbt-options p { margin: 0; }
+.cbt-nav { display: flex; justify-content: space-between; gap: 8px; }
+.cbt-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0; }
+.cbt .cbt-grid button { width: 38px; padding: 7px 0; }
+.cbt .cbt-grid button.answered { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cbt .cbt-grid button.flagged { border: 2px solid #d98a1f; }
+.cbt .cbt-grid button[aria-current='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+
+/* Phones: the sidebar sits above the page instead of beside it */
+@media (max-width: 640px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+  .app aside { display: block; max-height: 34dvh; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .study-view { padding: 16px; }
+  .study-item { flex-direction: column; align-items: stretch; }
+}

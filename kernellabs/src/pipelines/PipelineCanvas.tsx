@@ -17,6 +17,8 @@ import {
 } from '@xyflow/react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { PageRef } from '../editor/pages'
+import { StudyActions } from '../study/StudyActions'
+import { isStudyAction } from '../study/outputs'
 import { renderMarkdown } from './Markdown'
 import {
   EMPTY_PIPELINE,
@@ -221,6 +223,9 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
               note: 'The note content will appear here',
             }[data.type]}
       </output>
+      {data.status === 'success' && data.output && (data.type === 'note' || (data.type === 'ask' && !isStudyAction(data.action))) && (
+        <StudyActions text={data.output} source={data.id} />
+      )}
       {(data.type === 'create' || data.type === 'note') && data.targetNoteId &&
         data.notes.some((note) => note.id === data.targetNoteId) && (
         <button type="button" className="nodrag pipeline-open-note" onClick={data.onOpenNote}>Open note</button>

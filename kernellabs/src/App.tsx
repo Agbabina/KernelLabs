@@ -20,6 +20,7 @@ import { createCapturedNote } from './ui/quickCapture'
 import { StudyView } from './ui/StudyView'
 import { STUDY_FORMAT, isStudyAction, readStudyReply, studyMarkdown, type StudyResult } from './study/outputs'
 import { addResult, loadLibrary, saveLibrary } from './study/store'
+import { OPEN_STUDY } from './study/StudyActions'
 import { PipelineCanvas } from './pipelines/PipelineCanvas'
 import { EMPTY_PIPELINE, cardInputs, resetCardAndDependents, updateCardStatus, type PipelineBoard, type PipelineData } from './pipelines/types'
 import { upsertPipelineResult } from './pipelines/results'
@@ -243,6 +244,12 @@ export default function App() {
       window.removeEventListener('beforeunload', onLeave)
     }
   }, [create])
+
+  useEffect(() => {
+    const openStudy = () => setView('study')
+    window.addEventListener(OPEN_STUDY, openStudy)
+    return () => window.removeEventListener(OPEN_STUDY, openStudy)
+  }, [])
 
   const active = notes.find((n) => n.id === activeId)
 

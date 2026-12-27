@@ -3,6 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useContext } from 'react'
 import { textToBlocks } from '../editor/aiText'
 import { PagesContext } from '../editor/pages'
+import { StudyActions } from '../study/StudyActions'
 import { renderMarkdown } from './Markdown'
 
 function PipelineResultView({ node, deleteNode, editor, getPos }: NodeViewProps) {
@@ -41,6 +42,7 @@ function PipelineResultView({ node, deleteNode, editor, getPos }: NodeViewProps)
         </div>
       </header>
       <div className="pipeline-result-body">{renderMarkdown(markdown ?? '')}</div>
+      {markdown && <StudyActions text={markdown} source={cardId || targetNoteId} />}
     </NodeViewWrapper>
   )
 }

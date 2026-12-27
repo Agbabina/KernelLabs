@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { renderMarkdown } from '../pipelines/Markdown'
 import { dueCards } from '../study/review'
-import { loadLibrary, rateCard, saveLibrary, type Library, type SavedCard, type SavedExam, type SavedQuiz } from '../study/store'
+import { LIBRARY_CHANGED, loadLibrary, rateCard, saveLibrary, type Library, type SavedCard, type SavedExam, type SavedQuiz } from '../study/store'
+import { clock } from '../study/cbt'
+import { useCountdown } from '../study/useCountdown'
 import type { Note } from '../storage/types'
+import { CbtTest } from './CbtTest'
 
 const TABS = ['Flashcards', 'Quizzes', 'Exams', 'To-dos'] as const
 
@@ -17,7 +20,24 @@ interface Props {
 export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipelines }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Flashcards')
   const [library, setLibrary] = useState(loadLibrary)
+  const [test, setTest] = useState<string | null>(null)
   const change = (next: Library) => { saveLibrary(next); setLibrary(next) }
+  useEffect(() => {
+    const reload = () => setLibrary(loadLibrary())
+    window.addEventListener(LIBRARY_CHANGED, reload)
+    return () => window.removeEventListener(LIBRARY_CHANGED, reload)
+  }, [])
+  const testing = library.quizzes.find((quiz) => quiz.id === test)
+  const saveScore = (id: string, score: number) => {
+    const current = loadLibrary()
+    change({ ...current, quizzes: current.quizzes.map((item) => item.id === id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })
+  }
+  const counts: Record<(typeof TABS)[number], number> = {
+    Flashcards: library.cards.length,
+    Quizzes: library.quizzes.length,
+    Exams: library.exams.length,
+    'To-dos': todos.filter((todo) => todo.properties?.status !== 'Done').length,
+  }
 
   const empty = (text: string) => (
     <div className="plan-toolbar study-empty">
@@ -28,21 +48,26 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
 
   return (
     <div className="study-view">
-      <h1>Study</h1>
+      <h1>Study corner</h1>
+      <p className="study-empty">{dueCards<SavedCard>(library.cards, Date.now()).length} due for review. To add more, use “Add to Study” on any pipeline result.</p>
       <nav className="plan-tabs" aria-label="Study view">
-        {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+        {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name} <span className="study-count">{counts[name]}</span></button>)}
       </nav>
       {tab === 'Flashcards' && (library.cards.length
         ? <Flashcards library={library} onChange={change} />
         : empty('No flashcards yet. Run a Flashcards card to make some.'))}
       {tab === 'Quizzes' && (library.quizzes.length
         ? library.quizzes.map((quiz) => (
-          <QuizRunner key={quiz.id} quiz={quiz} onScore={(score) => change({ ...library, quizzes: library.quizzes.map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />
+          <div key={quiz.id} className="study-item">
+            <QuizRunner quiz={quiz} onScore={(score) => saveScore(quiz.id, score)} />
+            <button type="button" className="primary" onClick={() => setTest(quiz.id)}>CBT mode</button>
+          </div>
         ))
         : empty('No quizzes yet. Run a Quiz card to make one.'))}
       {tab === 'Exams' && (library.exams.length
         ? library.exams.map((exam) => <ExamPaper key={exam.id} exam={exam} />)
         : empty('No exams yet. Run a Practice Exam card to make one.'))}
+      {testing && <CbtTest quiz={testing} onScore={(score) => saveScore(testing.id, score)} onClose={() => setTest(null)} />}
       {tab === 'To-dos' && <Todos todos={todos} onUpdate={onUpdate} onAddTodo={onAddTodo} onOpenTasks={onOpenTasks} />}
     </div>
   )
@@ -125,19 +150,37 @@ function QuizRunner({ quiz, onScore }: { quiz: SavedQuiz; onScore: (score: numbe
 
 function ExamPaper({ exam }: { exam: SavedExam }) {
   const [marking, setMarking] = useState(false)
+  const [endsAt, setEndsAt] = useState<number | null>(null)
+  const [given, setGiven] = useState<Record<number, number>>({})
   const total = exam.questions.reduce((sum, q) => sum + q.marks, 0)
+  const scored = Object.values(given).reduce((sum, mark) => sum + mark, 0)
+  const left = useCountdown(endsAt)
+  const over = endsAt !== null && Date.now() >= endsAt
   return (
     <details className="study-card">
       <summary>{exam.title} · {total} marks</summary>
+      <div className="plan-toolbar">
+        {endsAt === null
+          ? <button type="button" onClick={() => { setMarking(false); setEndsAt(Date.now() + Math.max(10, total) * 60_000) }}>Start timed exam ({Math.max(10, total)} min)</button>
+          : <><strong className="cbt-timer">{over ? 'Time is up' : clock(left)}</strong><button type="button" onClick={() => { setEndsAt(null); setMarking(true) }}>Finish and mark</button></>}
+      </div>
       {exam.questions.map((q, i) => (
         <section key={i}>
           <strong>{i + 1}. ({q.marks} marks, {q.difficulty})</strong>
           {renderMarkdown(q.question)}
-          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} />
-          {marking && <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>}
+          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} readOnly={over} />
+          {marking && (
+            <div>
+              <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>
+              <label>Your marks <input type="number" min={0} max={q.marks} value={given[i] ?? ''} onChange={(event) => setGiven({ ...given, [i]: Math.min(q.marks, Math.max(0, Number(event.target.value))) })} /> / {q.marks}</label>
+            </div>
+          )}
         </section>
       ))}
-      <div className="plan-toolbar"><button type="button" onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button></div>
+      <div className="plan-toolbar">
+        <button type="button" disabled={endsAt !== null} onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button>
+        {marking && <strong>Score: {scored} / {total}</strong>}
+      </div>
     </details>
   )
 }
