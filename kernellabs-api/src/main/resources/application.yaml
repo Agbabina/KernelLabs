@@ -1,9 +1,14 @@
-
-
 spring:
-  application:
-    name: kernellabs-api
+  config:
+    import: optional:file:.env[.properties]
+    name:
+      kernellabs-api 
+
 ai:
-  url: ${AI_URL:https://api.groq.com/openai/v1/chat/completions}
-  api-key: ${AI_API_KEY:}
-  model: ${AI_MODEL:openai/gpt-oss-120b}
+  groq:
+    key: ${GROQ_API_KEY:}
+  nvidia:
+    key1: ${NVIDIA_API_KEY_1:}
+    key2: ${NVIDIA_API_KEY_2:}
+  openrouter:
+    key: ${OPENROUTER_API_KEY:}
