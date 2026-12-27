@@ -16,14 +16,15 @@ import { allTemplates } from '../blocks/templates'
 import { NEW_BLOCK } from './commands'
 import { createExtensions, type MathTarget } from './extensions'
 import { MathDialog } from './MathDialog'
+import { HandwritingPad } from '../ui/HandwritingPad'
 
 /** A new equation or template that the user has not filled in yet. */
 const isUnfilled = (latex: string) => !latex || latex.includes('\\placeholder')
 
-interface Props { pageId: string; content: JSONContent; onChange: (content: JSONContent) => void }
+interface Props { pageId: string; content: JSONContent; onChange: (content: JSONContent) => void; mathematics?: boolean }
 
 /** Mounted once per note (keyed by id), so undo history never crosses notes. */
-export function Editor({ pageId, content, onChange }: Props) {
+export function Editor({ pageId, content, onChange, mathematics }: Props) {
   const [math, setMath] = useState<MathTarget | null>(null)
   const [insertBlock, setInsertBlock] = useState('')
   const [making, setMaking] = useState(false)
@@ -32,11 +33,15 @@ export function Editor({ pageId, content, onChange }: Props) {
   const [typewriter, setTypewriter] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
+  const [handwriting, setHandwriting] = useState(false)
   const [reply, setReply] = useState<{ text?: string; error?: string; busy?: boolean }>({})
   // The editor is created once, so it reads the newest page list through a ref.
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
-  const extensions = useMemo(() => createExtensions(setMath, () => pages.current, pageId), [pageId])
+  const extensions = useMemo(
+    () => createExtensions(setMath, () => pages.current, pageId, mathematics ? 'Write the reasoning; press $ or use the toolbar for equations' : undefined),
+    [pageId, mathematics],
+  )
   const editor = useEditor({
     extensions,
     content,
@@ -167,6 +172,8 @@ export function Editor({ pageId, content, onChange }: Props) {
       chain.setCallout({ type: 'example' }).run()
     } else if (value === 'hint') {
       chain.setCallout({ type: 'tip' }).run()
+    } else if (value === 'handwrite') {
+      setHandwriting(true)
     } else if (value === 'new') {
       setMaking(true)
     } else {
@@ -204,9 +211,11 @@ export function Editor({ pageId, content, onChange }: Props) {
           <option value="problem">Problem</option>
           <option value="exercise">Exercise callout</option>
           <option value="hint">Hint callout</option>
+          <option value="handwrite">Handwritten note…</option>
           {allTemplates().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           <option value="new">Make your own…</option>
         </select>
+        <button type="button" title="Handwrite math with your cursor" aria-pressed={handwriting} onClick={() => setHandwriting((value) => !value)}>✎ Handwrite</button>
         <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
       </div>
       {inTable && (
@@ -241,6 +250,15 @@ export function Editor({ pageId, content, onChange }: Props) {
         />
       )}
       {math && <MathDialog key={math.pos} target={math} onSave={save} onCancel={cancel} />}
+      {handwriting && (
+        <HandwritingPad
+          onClose={() => setHandwriting(false)}
+          onInsert={(dataUrl) => {
+            setHandwriting(false)
+            editor?.chain().focus().insertContent({ type: 'image', attrs: { src: dataUrl, alt: 'Handwritten note' } }).run()
+          }}
+        />
+      )}
     </>
   )
 }

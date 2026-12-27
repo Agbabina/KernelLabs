@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import type { Note } from '../storage/types'
-import { QuickTask, type QuickAdd } from './QuickTask'
+import { QuickTask, type QuickAdd } from './QuickTask.tsx'
 import { BOARD_COLUMNS, DURATIONS, HOURS, dayKey, hourSlot, monthDays, patchRow } from './planning'
 
 const DRAG = 'application/kernellabs-row'
@@ -39,7 +39,7 @@ export function BoardView({ rows, onUpdate, onAdd }: Props & { onAdd: QuickAdd }
         const name = status || 'No status'
         return (
           <section key={name} className="plan-column" data-status={name} aria-label={name} {...dropProps(rows, (row) => move(row, status))}>
-            <h3>{name} <span>{inColumn.length}</span></h3>
+            <h3>{name} {inColumn.length > 0 && <span>{inColumn.length}</span>}</h3>
             {inColumn.map((row) => {
               const { priority, area, subject, date } = row.properties ?? {}
               return (

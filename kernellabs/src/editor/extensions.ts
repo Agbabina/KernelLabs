@@ -3,6 +3,7 @@ import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
 import { TableKit } from '@tiptap/extension-table'
 import TaskList from '@tiptap/extension-task-list'
 import { Placeholder } from '@tiptap/extensions'
+import Image from '@tiptap/extension-image'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -128,7 +129,12 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
 
 export interface MathTarget { type: 'inlineMath' | 'blockMath'; pos: number; latex: string }
 
-export const createExtensions = (editMath: (target: MathTarget) => void, pages: () => PagesApi, pageId: string) => [
+export const createExtensions = (
+  editMath: (target: MathTarget) => void,
+  pages: () => PagesApi,
+  pageId: string,
+  placeholder?: string,
+) => [
     Callout,
     ProblemBlock,
     CustomBlock,
@@ -142,6 +148,7 @@ export const createExtensions = (editMath: (target: MathTarget) => void, pages: 
   TaskList,
   createTaskItem(pages, pageId),
   CustomCodeBlock,
+  Image.configure({ inline: false, allowBase64: true }),
   InlineMath.configure({
     katexOptions: { throwOnError: false },
     onClick: (node, pos) => editMath({ type: 'inlineMath', pos, latex: node.attrs.latex }),
@@ -151,7 +158,7 @@ export const createExtensions = (editMath: (target: MathTarget) => void, pages: 
     onClick: (node, pos) => editMath({ type: 'blockMath', pos, latex: node.attrs.latex }),
   }),
   TableKit.configure({ table: { resizable: true } }),
-  Placeholder.configure({ placeholder: "Press ↓ for commands, '[[' to link a page" }),
+  Placeholder.configure({ placeholder: placeholder ?? "Press ↓ for commands, '[[' to link a page" }),
   MathShortcuts,
   SlashMenu,
   // Excalidraw: add your drawing node extension here.
