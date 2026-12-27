@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig } from 'lucide-react'
 import { Editor } from './editor/Editor'
 import { PagesContext, type PagesApi, type TaskAddResult } from './editor/pages'
 import { openStore } from './storage'
@@ -9,10 +10,14 @@ import { createPipelineSaver } from './storage/pipelineSaver'
 import { createSearch } from './storage/search'
 import { findTaskFromPage } from './storage/taskLinks'
 import { reconcilePageTodos, trashTasksFromPage } from './storage/todoAutomation'
-import { docText, docTitle } from './storage/text'
+import { docText } from './storage/text'
 import { findTags } from './editor/tags'
 import type { DatabaseProperty, Note } from './storage/types'
 import { DatabaseView } from './ui/DatabaseView'
+import { CalendarView } from './ui/PlanningViews'
+import { QuickTask } from './ui/QuickTask'
+import { GitView } from './ui/GitView'
+import { dayKey } from './ui/planning'
 import { PageTree } from './ui/PageTree'
 import { Palette } from './ui/Palette'
 import { QuickCapture } from './ui/QuickCapturePanel'
@@ -28,11 +33,15 @@ import { newNoteContent, noteTitleFor, noteToText } from './pipelines/notes'
 
 const SolutionsView = lazy(() => import('./solutions/SolutionsView'))
 
-const TASK_PROPERTIES: DatabaseProperty[] = [
+const BASE_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
   { key: 'subject', name: 'Subject', type: 'subject' },
   { key: 'status', name: 'Status', type: 'status' },
   { key: 'priority', name: 'Priority', type: 'priority' },
+]
+const TASK_PROPERTIES: DatabaseProperty[] = [
+  ...BASE_PROPERTIES,
+  { key: 'date', name: 'Due date', type: 'date' },
 ]
 
 const blank = (parentId: string | null = null, title = ''): Note => {
@@ -43,7 +52,7 @@ const blank = (parentId: string | null = null, title = ''): Note => {
 
 const databasePage = (title: string, databaseType: 'tasks' | 'table' = 'table'): Note => {
   const page = blank(null, title)
-  return { ...page, kind: 'database', databaseType, databaseProperties: TASK_PROPERTIES }
+  return { ...page, kind: 'database', databaseType, databaseProperties: databaseType === 'tasks' ? TASK_PROPERTIES : BASE_PROPERTIES }
 }
 
 type Services = {
@@ -90,8 +99,15 @@ function load(onError: (e: unknown) => void) {
       tasks = databasePage('Tasks', 'tasks')
       notes.push(tasks)
       await store.save(tasks)
-    } else if (tasks.databaseType !== 'tasks') {
-      tasks = { ...tasks, databaseType: 'tasks' }
+    } else if (tasks.databaseType !== 'tasks' || !tasks.databaseProperties?.some((property) => property.key === 'date')) {
+      const databaseProperties = tasks.databaseProperties ?? BASE_PROPERTIES
+      tasks = {
+        ...tasks,
+        databaseType: 'tasks',
+        databaseProperties: databaseProperties.some((property) => property.key === 'date')
+          ? databaseProperties
+          : [...databaseProperties, { key: 'date', name: 'Due date', type: 'date' }],
+      }
       notes = notes.map((note) => note.id === tasks!.id ? tasks! : note)
       await store.save(tasks)
     }
@@ -116,7 +132,7 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
+  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
   const [studyTab, setStudyTab] = useState<'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams'>('Flashcards')
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
@@ -185,6 +201,16 @@ export default function App() {
 
   const addDatabase = useCallback(() => {
     const note = databasePage('New database')
+    services.current?.saver.save(note)
+    services.current?.search.put(note)
+    setNotes((all) => [note, ...all])
+    setActiveId(note.id)
+    setView('notes')
+  }, [])
+
+  const addBook = useCallback(() => {
+    const note = blank(null, 'Untitled book')
+    note.kind = 'book'
     services.current?.saver.save(note)
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
@@ -310,8 +336,33 @@ export default function App() {
     services.current?.search.remove(note.id)
   }
 
+  function visiblePageBody(note: Note): JSONContent {
+    const content = note.content.content ?? []
+    const first = content[0]
+    const firstText = first ? docText({ type: 'doc', content: [first] }).trim() : ''
+    const hasTitle = first?.type === 'heading' && first.attrs?.level === 1 && firstText === note.title
+    const body = hasTitle ? content.slice(1) : content
+    return { type: 'doc', content: body.length ? body : [{ type: 'paragraph' }] }
+  }
+
+  function withPageTitle(title: string, body: JSONContent): JSONContent {
+    return {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 1 }, content: title ? [{ type: 'text', text: title }] : [] },
+        ...(body.content ?? []),
+      ],
+    }
+  }
+
   function change(content: JSONContent) {
-    if (active) update({ ...active, content, title: docTitle(content), updatedAt: Date.now() }, true)
+    if (active) update({ ...active, content: withPageTitle(active.title, content), updatedAt: Date.now() }, true)
+  }
+
+  function renameActive(title: string) {
+    if (!active) return
+    const nextTitle = title
+    update({ ...active, title: nextTitle, content: withPageTitle(nextTitle, visiblePageBody(active)), updatedAt: Date.now() })
   }
 
   function savePipelineBoard(next: PipelineBoard) {
@@ -359,6 +410,19 @@ export default function App() {
     }))
     saveCapture(rows)
     notesRef.current = [...rows, ...notesRef.current]
+  }
+
+  function quickAddTask(title: string, properties: Record<string, string>) {
+    const database = tasksDatabase()
+    if (!database || !title.trim()) return
+    const task = {
+      ...blank(database.id, title.trim()),
+      kind: 'database-row' as const,
+      databaseId: database.id,
+      properties: { area: 'General', status: 'Not started', priority: 'Normal', ...properties },
+    }
+    saveCapture([task])
+    notesRef.current = [task, ...notesRef.current]
   }
 
   function keepStudyResult(cardId: string, result: StudyResult) {
@@ -622,43 +686,59 @@ export default function App() {
     ? notes.find((note) => note.id === active.taggedNoteId && !note.deletedAt)
     : undefined
   const activePipeline = pipelines.find((pipeline) => pipeline.id === activePipelineId)
+  const tasksDatabaseNote = notes.find((note) => note.kind === 'database' && note.databaseType === 'tasks')
+  const taskRows = notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabaseNote?.id)
+  const today = dayKey(new Date())
+  const todayTasks = [...taskRows]
+    .filter((task) => Boolean(task.properties?.date) && (task.properties?.date ?? '') <= today)
+    .sort((a, b) => (a.properties?.date ?? '').localeCompare(b.properties?.date ?? '') || a.title.localeCompare(b.title))
+  const books = notes.filter((note) => note.kind === 'book' && !note.deletedAt)
+  const bookPages = active?.kind === 'book'
+    ? notes.filter((note) => note.parentId === active.id && note.kind !== 'database-row' && !note.deletedAt)
+    : []
 
   return (
     <PagesContext.Provider value={pages}>
     <div className={view === 'solutions' ? 'app solving' : 'app'}>
-      <aside>
-        <p className="brand">Vord</p>
-        <button className="action" onClick={() => setPalette(true)}>Search <kbd>Ctrl K</kbd></button>
-        <button className="action" onClick={() => create(null)}>New page <kbd>Ctrl N</kbd></button>
-        <button className="action" onClick={addDatabase}>New database</button>
-        <button className="action" aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}>Pipelines</button>
-        <button className="action" aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}>Study</button>
-        <button className="action" aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}>Solutions</button>
-        <p className="section">Pages</p>
-        <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
-        <section className="appearance" aria-label="Appearance settings">
-          <p className="section">Appearance</p>
-          <label>
-            Theme
-            <select value={theme} onChange={(event) => {
-              if (isThemePreference(event.target.value)) setTheme(event.target.value)
-            }}>
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-          <label>
-            Editor font
-            <select value={editorFont} onChange={(event) => {
-              if (isEditorFont(event.target.value)) setEditorFont(event.target.value)
-            }}>
-              <option value="sans">Sans serif</option>
-              <option value="serif">Serif</option>
-              <option value="mono">Monospace</option>
-            </select>
-          </label>
+      <aside className="app-sidebar">
+        <div className="sidebar-brand"><span className="brand-mark">K</span><strong>Kernel Labs</strong></div>
+        <button className="sidebar-search" onClick={() => setPalette(true)}><Search size={15} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
+        <div className="sidebar-create">
+          <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>New page</span></button>
+          <button type="button" onClick={addBook} title="New book"><BookOpen size={15} /><span>New book</span></button>
+        </div>
+        <nav className="sidebar-nav" aria-label="Workspace">
+          <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => setView('today')}><SquareCheckBig size={16} /><span>Today</span><small>{todayTasks.filter((task) => task.properties?.status !== 'Done').length}</small></button>
+          <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}><Check size={16} /><span>Task database</span></button>
+          <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => setView('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
+          <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => setView('git')}><GitBranch size={16} /><span>Source control</span></button>
+          <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => setView('books')}><BookOpen size={16} /><span>Books</span><small>{books.length}</small></button>
+        </nav>
+        <section className="sidebar-today" aria-label="Tasks for today">
+          <div className="sidebar-section-heading"><span>Today’s tasks</span><button type="button" onClick={() => setView('today')}>View</button></div>
+          {todayTasks.filter((task) => task.properties?.status !== 'Done').slice(0, 4).map((task) => (
+            <div className="sidebar-task" key={task.id}>
+              <button type="button" className="sidebar-task-check" aria-label={`Complete ${task.title}`} onClick={() => update({ ...task, properties: { ...task.properties, status: 'Done' }, updatedAt: Date.now() })} />
+              <button type="button" className="sidebar-task-title" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}>{task.title || 'Untitled task'}</button>
+            </div>
+          ))}
+          {!todayTasks.some((task) => task.properties?.status !== 'Done') && <p className="sidebar-empty">Nothing scheduled. Add a task below.</p>}
+          <QuickTask label="Add a task for today…" extra={{ date: today }} onAdd={quickAddTask} />
         </section>
+        <section className="sidebar-library">
+          <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
+          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
+        </section>
+        <nav className="sidebar-tools" aria-label="Tools">
+          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}><Code2 size={15} /><span>Pipelines</span></button>
+          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}><Sparkles size={15} /><span>Study</span></button>
+          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
+        </nav>
+        <details className="sidebar-settings">
+          <summary>Preferences</summary>
+          <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Editor font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+        </details>
       </aside>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
@@ -666,6 +746,37 @@ export default function App() {
           <Suspense fallback={<p>Loading…</p>}>
             <SolutionsView onExit={() => setView('notes')} />
           </Suspense>
+        ) : view === 'today' ? (
+          <section className="today-workspace">
+            <header className="workspace-heading">
+              <div><p className="workspace-kicker">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>Today</h1><p>Tasks due today and anything overdue.</p></div>
+              <button className="workspace-secondary" type="button" onClick={() => setView('calendar')}><CalendarDays size={16} /> Open calendar</button>
+            </header>
+            <div className="today-task-entry"><QuickTask label="Add a task…  !high  #area  tomorrow" extra={{ date: today }} onAdd={quickAddTask} /></div>
+            <div className="today-list">
+              {todayTasks.map((task) => (
+                <article className="today-task" data-done={task.properties?.status === 'Done'} key={task.id}>
+                  <button type="button" className="today-task-check" aria-label={task.properties?.status === 'Done' ? `Reopen ${task.title}` : `Complete ${task.title}`} onClick={() => update({ ...task, properties: { ...task.properties, status: task.properties?.status === 'Done' ? 'Not started' : 'Done' }, updatedAt: Date.now() })}>{task.properties?.status === 'Done' ? <Check size={15} /> : null}</button>
+                  <button type="button" className="today-task-open" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}><strong>{task.title || 'Untitled task'}</strong><span>{task.properties?.date === today ? 'Due today' : `Overdue · ${task.properties?.date}`}</span></button>
+                  <span className="today-priority" data-priority={task.properties?.priority}>{task.properties?.priority ?? 'Normal'}</span>
+                </article>
+              ))}
+              {!todayTasks.length && <div className="today-empty"><Check size={20} /><h2>You’re clear for today</h2><p>Add a task, or browse your calendar to plan ahead.</p></div>}
+            </div>
+            <footer className="today-footer"><span>{todayTasks.filter((task) => task.properties?.status !== 'Done').length} open</span><button type="button" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}>Open task database <span aria-hidden="true">→</span></button></footer>
+          </section>
+        ) : view === 'calendar' ? (
+          <section className="calendar-workspace"><header className="workspace-heading"><div><p className="workspace-kicker">PLAN YOUR WORK</p><h1>Calendar</h1><p>Drag tasks onto a date, or choose a day in the task table.</p></div></header><CalendarView rows={taskRows} onUpdate={update} /></section>
+        ) : view === 'git' ? (
+          <GitView />
+        ) : view === 'books' ? (
+          <section className="books-workspace">
+            <header className="workspace-heading"><div><p className="workspace-kicker">YOUR LIBRARY</p><h1>Books</h1><p>Group related pages into a book, then add chapters and notes inside it.</p></div><button className="workspace-primary" type="button" onClick={addBook}><Plus size={16} /> New book</button></header>
+            <div className="book-grid">{books.map((book) => {
+              const count = notes.filter((note) => note.parentId === book.id && note.kind !== 'database-row' && !note.deletedAt).length
+              return <button type="button" className="book-card" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><span className="book-card-icon"><BookOpen size={19} /></span><strong>{book.title}</strong><small>{count} {count === 1 ? 'page' : 'pages'}</small><span className="book-card-arrow">→</span></button>
+            })}{!books.length && <div className="books-empty"><BookOpen size={22} /><h2>Your library is ready</h2><p>Create a book to collect pages, chapters, and code notes in one place.</p><button className="workspace-primary" type="button" onClick={addBook}><Plus size={16} /> Create your first book</button></div>}</div>
+          </section>
         ) : view === 'study' ? (
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
@@ -737,17 +848,23 @@ export default function App() {
             onDeleteRow={deleteRowPermanently}
             onAddProperty={(property) => update({
               ...active,
-              databaseProperties: [...(active.databaseProperties ?? TASK_PROPERTIES), property],
+              databaseProperties: [...(active.databaseProperties ?? (active.databaseType === 'tasks' ? TASK_PROPERTIES : BASE_PROPERTIES)), property],
               updatedAt: Date.now(),
             })}
           />
         ) : active ? (
-          <>
+          <section className="page-workspace">
             <nav className="trail" aria-label="Breadcrumb">
               {trail.map((n) => <button key={n.id} onClick={() => setActiveId(n.id)}>{n.title}</button>)}
             </nav>
-            <Editor key={active.id} pageId={active.id} content={active.content} onChange={change} />
-          </>
+            <header className="page-heading">
+              <p className="workspace-kicker">{active.kind === 'book' ? 'BOOK' : 'PAGE'} <span>·</span> Updated {new Date(active.updatedAt).toLocaleDateString()}</p>
+              <h1><input aria-label="Page title" value={active.title} onChange={(event) => renameActive(event.target.value)} onBlur={() => { if (!active.title.trim()) renameActive('Untitled') }} /></h1>
+              {active.kind === 'book' && <p className="page-heading-subtitle">A collection of {bookPages.length} {bookPages.length === 1 ? 'page' : 'pages'}.</p>}
+            </header>
+            {active.kind === 'book' && <section className="book-contents"><div className="book-contents-heading"><div><h2>Pages in this book</h2><p>Keep chapters and related notes together.</p></div><button className="workspace-secondary" type="button" onClick={() => create(active.id)}><Plus size={15} /> Add page</button></div><div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); setView('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && <p className="book-pages-empty">This book is empty. Add a page to start the first chapter.</p>}</div></section>}
+            <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
+          </section>
         ) : null}
         {view === 'notes' && active?.taggedNoteId && (
           <section className="note-tag-reference" aria-label="Tagged note">

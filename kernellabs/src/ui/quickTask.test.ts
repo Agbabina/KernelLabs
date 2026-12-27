@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseQuickTask } from './quickTask'
+import { parseQuickTask } from './taskInput'
 
 const now = new Date(2026, 11, 31)
 

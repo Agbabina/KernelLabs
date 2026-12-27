@@ -16,7 +16,7 @@ import { codeCompletions, findDelimiterIssues, normalizeCodeLanguage } from './c
 
 const codeTheme = EditorView.theme({
   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
-  '.cm-content': { minHeight: '150px', padding: '12px 10px', fontFamily: 'ui-monospace, Consolas, monospace' },
+  '.cm-content': { minHeight: '150px', padding: '12px 10px', fontFamily: 'var(--code-font)' },
   '.cm-gutters': { color: 'var(--muted)', backgroundColor: 'var(--side)', border: 'none' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--hover)' },
   '.cm-cursor': { borderLeftColor: 'var(--accent)' },

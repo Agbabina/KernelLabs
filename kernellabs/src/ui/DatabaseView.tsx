@@ -90,8 +90,13 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
   ])]
 
   function removeProperty(property: DatabaseProperty) {
-    if (!window.confirm(`Hide the “${property.name}” column?`)) return
+    if (!window.confirm(`Delete the “${property.name}” property and its values from every row?`)) return
     onUpdate({ ...database, databaseProperties: properties.filter((p) => p.key !== property.key), updatedAt: Date.now() })
+    for (const row of rows) {
+      const nextProperties = { ...row.properties }
+      delete nextProperties[property.key]
+      onUpdate({ ...row, properties: nextProperties, updatedAt: Date.now() })
+    }
   }
 
   function addProperty(event: React.FormEvent) {
@@ -108,12 +113,12 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
       <header className="database-header">
         <div>
           <p className="database-eyebrow">{database.title.toLowerCase().includes('task') ? 'TASK DATABASE' : 'DATABASE'}</p>
-          <input
+          <h1><input
             className="database-heading-input"
             aria-label="Database title"
             value={database.title}
             onChange={(event) => onUpdate({ ...database, title: event.target.value, updatedAt: Date.now() })}
-          />
+          /></h1>
           <p className="database-description">Type below and press Enter. Shortcuts: !high  #School  today  tomorrow</p>
         </div>
         <div className="database-header-actions">
@@ -197,8 +202,10 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                   <th scope="col">Title</th>
                   {properties.map((property) => (
                     <th scope="col" key={property.key}>
-                      {property.name}
-                      {property.type === 'text' && <button type="button" className="database-hide-column" aria-label={`Hide ${property.name} column`} onClick={() => removeProperty(property)}>×</button>}
+                      <span className="database-property-heading">
+                        {property.name}
+                        <button type="button" className="database-hide-column" aria-label={`Delete ${property.name} property`} title={`Delete ${property.name} property`} onClick={() => removeProperty(property)}>×</button>
+                      </span>
                     </th>
                   ))}
                   <th scope="col">Action</th>
@@ -235,6 +242,9 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                           </td>
                         )
                       }
+                      if (property.type === 'date') {
+                        return <td key={property.key}><input className="database-date-input" type="date" aria-label={`${property.name} for ${row.title}`} value={value} onChange={(event) => updateProperty(row, property.key, event.target.value)} /></td>
+                      }
                       return (
                         <td key={property.key}>
                           <Choice
@@ -247,7 +257,12 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                         </td>
                       )
                     })}
-                    <td><button className="database-row-action" type="button" onClick={() => onTrashRow(row)}>Move to trash</button></td>
+                    <td>
+                      <div className="database-row-actions">
+                        <button className="database-row-action" type="button" onClick={() => onTrashRow(row)}>Move to trash</button>
+                        {onDeleteRow && <button className="database-row-action database-danger" type="button" onClick={() => { if (window.confirm(`Delete “${row.title || 'Untitled'}” permanently?`)) onDeleteRow(row) }}>Delete</button>}
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 {!visibleRows.length && (

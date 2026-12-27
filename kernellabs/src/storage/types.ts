@@ -5,7 +5,7 @@ export interface Note {
   id: string
   /** The page this one sits inside. Missing or null means top level. */
   parentId?: string | null
-  kind?: 'database' | 'database-row'
+  kind?: 'database' | 'database-row' | 'book'
   databaseType?: 'tasks' | 'table'
   databaseId?: string
   properties?: Record<string, string>
@@ -21,7 +21,7 @@ export interface Note {
 export interface DatabaseProperty {
   key: string
   name: string
-  type: 'area' | 'subject' | 'status' | 'priority' | 'text'
+  type: 'area' | 'subject' | 'status' | 'priority' | 'date' | 'text'
 }
 
 /** Everything the UI knows about storage. Swap the implementation per platform. */

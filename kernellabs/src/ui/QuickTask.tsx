@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { parseQuickTask } from './quickTask'
+import { parseQuickTask } from './taskInput'
 
 export type QuickAdd = (title: string, properties: Record<string, string>) => void
 
