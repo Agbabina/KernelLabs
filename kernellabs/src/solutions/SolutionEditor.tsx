@@ -2,7 +2,8 @@ import katex from 'katex'
 import type { MathfieldElement } from 'mathlive'
 import { useEffect, useRef, useState } from 'react'
 import { MathField } from './MathField'
-import { TEMPLATES } from './templates'
+import { RichText, type RichElement } from './RichText'
+import { TEMPLATES, type Template } from './templates'
 import { newBlock, type Block, type BlockType, type Solution } from './types'
 
 const ADD: [BlockType, string][] = [
@@ -31,7 +32,8 @@ function Text({ value, label, rows = 2, autoFocus, onChange }: { value: string; 
 }
 
 export function SolutionEditor({ solution, onChange }: { solution: Solution; onChange: (next: Solution) => void }) {
-  const [active, setActive] = useState<MathfieldElement | null>(null)
+  // The box the maths buttons write into: the last one touched.
+  const target = useRef<HTMLElement | null>(null)
   const [group, setGroup] = useState('Basic')
   const [focusKey, setFocusKey] = useState('')
   const [imageError, setImageError] = useState('')
@@ -42,12 +44,19 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
   useEffect(() => {
     const keyboard = window.mathVirtualKeyboard
     if (!keyboard) return
-    // Lift the editor above the on-screen maths keyboard and keep the equation in view.
+    // Lift the editor above the on-screen maths keyboard.
     const lift = () => {
       const height = keyboard.visible ? keyboard.boundingRect.height : 0
       document.documentElement.style.setProperty('--math-keyboard', `${height}px`)
       document.documentElement.classList.toggle('math-keyboard-open', height > 0)
-      if (height) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: 'center' }))
+      // Only the document scrolls; scrollIntoView would also drag the whole page up.
+      if (height) requestAnimationFrame(() => {
+        const scroll = root.current?.querySelector('.sol-scroll')
+        const box = document.activeElement?.getBoundingClientRect()
+        if (scroll && box && box.bottom > scroll.getBoundingClientRect().bottom) {
+          scroll.scrollBy({ top: box.bottom - scroll.getBoundingClientRect().bottom + 12 })
+        }
+      })
     }
     keyboard.addEventListener('geometrychange', lift)
     return () => {
@@ -57,6 +66,13 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
       document.documentElement.classList.remove('math-keyboard-open')
     }
   }, [])
+
+  function place(template: Template) {
+    const box = target.current?.isConnected ? target.current : root.current?.querySelector<HTMLElement>('.sol-rich')
+    if (!box) return
+    if (box.tagName === 'MATH-FIELD') (box as MathfieldElement).insert(template.insert, { focus: true, selectionMode: 'placeholder' })
+    else (box as RichElement).insertMath(template.insert)
+  }
 
   const setBlocks = (blocks: Block[]) => onChange({ ...solution, blocks })
   const patch = (id: string, change: Partial<Block>) =>
@@ -111,7 +127,10 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
     <div
       className="sol-editor"
       ref={root}
-      onFocus={(e) => setActive(e.target.tagName === 'MATH-FIELD' ? e.target as unknown as MathfieldElement : null)}
+      onFocus={(e) => {
+        const box = e.target as HTMLElement
+        if (box.tagName === 'MATH-FIELD' || box.classList.contains('sol-rich')) target.current = box
+      }}
     >
       {/* Buttons keep the current field focused, so the keyboard does not close and move them mid-tap. */}
       <div
@@ -122,7 +141,7 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
           <input className="sol-title" aria-label="Title" placeholder="Title" value={solution.title} onChange={(e) => onChange({ ...solution, title: e.target.value })} />
           <section className="sol-block sol-question">
             <p className="sol-label">Question</p>
-            <Text value={solution.question.text} label="Type the original question" onChange={(text) => onChange({ ...solution, question: { ...solution.question, text } })} />
+            <RichText value={solution.question.text} label="Type the original question" onChange={(text) => onChange({ ...solution, question: { ...solution.question, text } })} />
             {maths('question', solution.question.lines, 'Question maths', (lines) => onChange({ ...solution, question: { ...solution.question, lines } }))}
           </section>
 
@@ -135,9 +154,9 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
                 <button type="button" aria-label="Delete block" onClick={() => setBlocks(solution.blocks.filter((item) => item.id !== block.id))}>×</button>
               </div>
               {block.type === 'heading' && <Text rows={1} value={block.text} label="Heading" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />}
-              {block.type === 'text' && <Text value={block.text} label="Explain in words" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />}
+              {block.type === 'text' && <RichText value={block.text} label="Explain in words" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />}
               {(block.type === 'step' || block.type === 'answer') && (
-                <Text value={block.text} label={block.type === 'step' ? 'What happens in this step?' : 'Answer in words (optional)'} onChange={(text) => patch(block.id, { text })} />
+                <RichText value={block.text} label={block.type === 'step' ? 'What happens in this step?' : 'Answer in words (optional)'} onChange={(text) => patch(block.id, { text })} />
               )}
               {(block.type === 'equation' || block.type === 'step' || block.type === 'answer') &&
                 maths(block.id, block.lines, NAMES[block.type], (lines) => patch(block.id, { lines }))}
@@ -173,33 +192,35 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
         </div>
       </div>
 
-      {active && (
-        // Pressing a template must not take focus away from the equation.
-        <div className="sol-tools" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
-          <div className="sol-groups">
-            {Object.keys(TEMPLATES).map((name) => (
-              <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>{name}</button>
-            ))}
-            <button type="button" onClick={() => {
-              const keyboard = window.mathVirtualKeyboard
-              if (keyboard.visible) keyboard.hide()
-              else { active.focus(); keyboard.show() }
-            }}>⌨ Keyboard</button>
-          </div>
-          <div className="sol-templates">
-            {TEMPLATES[group].map((template) => (
-              <button
-                type="button"
-                key={template.name}
-                aria-label={template.name}
-                title={template.name}
-                onClick={() => active.insert(template.insert, { focus: true, selectionMode: 'placeholder' })}
-                dangerouslySetInnerHTML={{ __html: katex.renderToString(template.show, { throwOnError: false }) }}
-              />
-            ))}
-          </div>
+      {/* Always here, so nothing jumps when you move between boxes. */}
+      <div className="sol-tools" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+        <div className="sol-groups">
+          {Object.keys(TEMPLATES).map((name) => (
+            <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>{name}</button>
+          ))}
+          <button type="button" onClick={() => {
+            const keyboard = window.mathVirtualKeyboard
+            if (keyboard.visible) return keyboard.hide()
+            if (target.current?.tagName === 'MATH-FIELD' && target.current.isConnected) target.current.focus()
+            else place({ name: 'Maths', show: '', insert: '' })
+            keyboard.show()
+          }}>⌨ Keyboard</button>
         </div>
-      )}
+        <div className="sol-templates">
+          <button type="button" aria-label="Inline maths" title="Inline maths" onClick={() => place({ name: 'Maths', show: '', insert: '' })}>+ Maths</button>
+          {/* Powers and subscripts stay in reach whichever group is open. */}
+          {[...TEMPLATES.Basic.slice(1, 3), ...TEMPLATES[group].filter((t) => !TEMPLATES.Basic.slice(1, 3).includes(t))].map((template) => (
+            <button
+              type="button"
+              key={template.name}
+              aria-label={template.name}
+              title={template.name}
+              onClick={() => place(template)}
+              dangerouslySetInnerHTML={{ __html: katex.renderToString(template.show, { throwOnError: false }) }}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

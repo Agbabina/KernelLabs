@@ -16,6 +16,7 @@ export function MathField({ value, label, autoFocus, onChange, onEnter }: Props)
   useEffect(() => {
     const mf = new MathfieldElement()
     mf.value = value
+    // With a mouse, the on-screen keyboard only opens when asked for, so nothing moves while typing.
     mf.setAttribute('aria-label', label)
     mf.addEventListener('input', () => latest.current.onChange(mf.getValue('latex-expanded')))
     // Tab past the last box would otherwise move focus somewhere surprising.
@@ -26,6 +27,7 @@ export function MathField({ value, label, autoFocus, onChange, onEnter }: Props)
       latest.current.onEnter(mf.getValue('latex-expanded'))
     }, { capture: true })
     host.current!.appendChild(mf)
+    if (!window.matchMedia?.('(pointer: coarse)').matches) mf.mathVirtualKeyboardPolicy = 'manual'
     field.current = mf
     const frame = autoFocus ? requestAnimationFrame(() => mf.focus()) : 0
     return () => { cancelAnimationFrame(frame); mf.remove() }

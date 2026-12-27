@@ -2322,3 +2322,24 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   .handwriting-actions { flex-direction: column; align-items: stretch; }
   .handwriting-actions > div { justify-content: space-between; }
 }
+
+/* ---- Menu: fixed height, one scrolling middle, drawer on phones ---- */
+.app { grid-template-rows: minmax(0, 1fr); overflow: clip; }
+.app > main { min-height: 0; }
+.app-sidebar { min-height: 0; overflow: hidden; }
+.sidebar-scroll { flex: 1; min-height: 80px; overflow-y: auto; overscroll-behavior: contain; }
+.sidebar-nav button { height: 32px; flex: none; }
+.sidebar-nav .sidebar-tool-symbol { flex: none; width: 16px; text-align: center; color: var(--muted); }
+.sidebar-fold { border-top: 1px solid var(--line); }
+.sidebar-fold summary { padding: 9px 8px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sidebar-hide { margin-left: auto; width: 32px; height: 32px; }
+.app.menu-closed { grid-template-columns: minmax(0, 1fr); }
+.app.menu-closed > aside { display: none; }
+.menu-open { position: fixed; top: 8px; left: 8px; z-index: 15; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); color: var(--text); cursor: pointer; }
+.app.menu-closed > main { padding-top: 52px; }
+@media (max-width: 640px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .app > aside { position: fixed; z-index: 30; inset: 0 auto 0 0; width: min(300px, 86vw); max-height: none; overflow-y: auto; border-right: 1px solid var(--line); box-shadow: 0 0 40px #0006; }
+  .sidebar-scroll { flex: none; overflow: visible; }
+}
+.app-sidebar > :not(.sidebar-scroll) { flex-shrink: 0; }

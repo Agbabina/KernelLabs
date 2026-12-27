@@ -20,3 +20,5 @@
 # Optional local font overrides: drop your own .ttf files here to replace the bundled fonts.
 # The app uses them automatically; the repository ships self-hosted fonts via npm instead.
 /kernellabs/public/fonts/*.ttf
+.npm-cache/
+.npm-cache/

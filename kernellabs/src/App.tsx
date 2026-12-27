@@ -143,6 +143,8 @@ export default function App() {
   const [editorFont, setEditorFont] = useState<EditorFont>(readEditorFont)
   const [pickedDay, setPickedDay] = useState(() => dayKey(new Date()))
   const mainRef = useRef<HTMLElement | null>(null)
+  // On a phone the menu is a drawer that starts closed.
+  const [menu, setMenu] = useState(() => !window.matchMedia?.('(max-width: 640px)').matches)
   const services = useRef<Services>(undefined)
   const pendingTaskIds = useRef(new Set<string>())
   const pipelinesRef = useRef(pipelines)
@@ -711,6 +713,11 @@ export default function App() {
   const childBooks = bookChildren.filter((note) => note.kind === 'book')
 
   // A restrained entrance for the main pane whenever the workspace changes.
+  // Choosing somewhere to go closes the drawer.
+  useEffect(() => {
+    if (window.matchMedia?.('(max-width: 640px)').matches) setMenu(false)
+  }, [view, activeId])
+
   useEffect(() => {
     if (!mainRef.current) return
     fadeUp(mainRef.current.firstElementChild ?? mainRef.current)
@@ -721,9 +728,10 @@ export default function App() {
 
   return (
     <PagesContext.Provider value={pages}>
-    <div className={view === 'solutions' ? 'app solving' : 'app'}>
+    <div className={`app${view === 'solutions' ? ' solving' : ''}${menu ? '' : ' menu-closed'}`}>
+      {!menu && <button type="button" className="menu-open" aria-label="Show menu" onClick={() => setMenu(true)}>☰</button>}
       <aside className="app-sidebar">
-        <div className="sidebar-brand"><span className="brand-mark">K</span><strong>Kernel Labs</strong></div>
+        <div className="sidebar-brand"><span className="brand-mark">K</span><strong>Kernel Labs</strong><button type="button" className="sidebar-hide" aria-label="Hide menu" onClick={() => setMenu(false)}>«</button></div>
         <button className="sidebar-search" onClick={() => setPalette(true)}><Search size={15} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
         <div className="sidebar-create">
           <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>New page</span></button>
@@ -735,7 +743,17 @@ export default function App() {
           <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => setView('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
           <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => setView('git')}><GitBranch size={16} /><span>Source control</span></button>
           <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => setView('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
+          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
+          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}><Sparkles size={16} /><span>Study</span></button>
+          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
         </nav>
+        <div className="sidebar-scroll">
+        <section className="sidebar-library">
+          <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
+          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
+        </section>
+        <details className="sidebar-fold">
+          <summary>Tasks for today</summary>
         <section className="sidebar-today" aria-label="Tasks for today">
           <div className="sidebar-section-heading">
             <span>{pickedDay === today ? 'Today’s tasks' : new Date(`${pickedDay}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
@@ -751,16 +769,12 @@ export default function App() {
           {!dayTasks.some((task) => task.properties?.status !== 'Done') && <p className="sidebar-empty">{pickedDay === today ? 'Nothing scheduled. Add a task below.' : 'Nothing scheduled for this day.'}</p>}
           <QuickTask label="Add a task…" extra={{ date: pickedDay === today ? today : pickedDay }} onAdd={quickAddTask} />
         </section>
+        </details>
+        <details className="sidebar-fold">
+          <summary>Mini calendar</summary>
         <SidebarCalendar rows={taskRows} selected={pickedDay} onPickDay={setPickedDay} />
-        <section className="sidebar-library">
-          <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
-          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
-        </section>
-        <nav className="sidebar-tools" aria-label="Tools">
-          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}><Code2 size={15} /><span>Pipelines</span></button>
-          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}><Sparkles size={15} /><span>Study</span></button>
-          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
-        </nav>
+        </details>
+        </div>
         <details className="sidebar-settings">
           <summary>Preferences</summary>
           <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>

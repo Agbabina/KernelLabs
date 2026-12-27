@@ -1,6 +1,7 @@
 import katex from 'katex'
 import { Fragment, type ReactNode } from 'react'
-import { toDisplayLatex } from './latex'
+import { parts } from './inline'
+import { cleanLatex, toDisplayLatex } from './latex'
 import type { Block, Solution } from './types'
 
 function Tex({ lines, inline }: { lines: string[]; inline?: boolean }) {
@@ -11,6 +12,11 @@ function Tex({ lines, inline }: { lines: string[]; inline?: boolean }) {
     ? <span dangerouslySetInnerHTML={{ __html: html }} />
     : <div className="sheet-math" dangerouslySetInnerHTML={{ __html: html }} />
 }
+
+/** Words with their inline maths typeset. */
+const rich = (text: string) => parts(text).map((part, i) => part.math
+  ? <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(cleanLatex(part.value), { throwOnError: false }) }} />
+  : <Fragment key={i}>{part.value}</Fragment>)
 
 type Group = { key: string; node: ReactNode; heading?: boolean }
 
@@ -32,20 +38,20 @@ function groups(blocks: Block[]): Group[] {
       if (!flow.length) flowKey = block.id
       flow.push(
         <Fragment key={block.id}>
-          {block.type === 'equation' ? <> <Tex lines={block.lines} inline /> </> : block.type === 'text' ? block.text : null}
+          {block.type === 'equation' ? <> <Tex lines={block.lines} inline /> </> : block.type === 'text' ? rich(block.text) : null}
         </Fragment>,
       )
       continue
     }
     flush()
-    if (block.type === 'text') { flowKey = block.id; flow = [block.text]; continue }
+    if (block.type === 'text') { flowKey = block.id; flow = [<Fragment key={block.id}>{rich(block.text)}</Fragment>]; continue }
     if (block.type === 'heading' && block.text) out.push({ key: block.id, heading: true, node: <h2>{block.text}</h2> })
     else if (block.type === 'equation') out.push({ key: block.id, node: <Tex lines={block.lines} /> })
     else if (block.type === 'step') {
       step++
-      out.push({ key: block.id, node: <><h3>Step {step}</h3>{block.text && <p>{block.text}</p>}<Tex lines={block.lines} /></> })
+      out.push({ key: block.id, node: <><h3>Step {step}</h3>{block.text && <p>{rich(block.text)}</p>}<Tex lines={block.lines} /></> })
     } else if (block.type === 'answer') {
-      out.push({ key: block.id, node: <div className="sheet-answer"><h3>Final answer</h3>{block.text && <p>{block.text}</p>}<Tex lines={block.lines} /></div> })
+      out.push({ key: block.id, node: <div className="sheet-answer"><h3>Final answer</h3>{block.text && <p>{rich(block.text)}</p>}<Tex lines={block.lines} /></div> })
     } else if (block.type === 'image') {
       out.push({ key: block.id, node: <figure><img src={block.src} alt={block.caption || 'Diagram'} />{block.caption && <figcaption>{block.caption}</figcaption>}</figure> })
     }
@@ -64,7 +70,7 @@ export function Sheet({ solution }: { solution: Solution }) {
         <div data-pdf-block>
           <div className="sheet-question">
             <h3>Question</h3>
-            {question.text && <p>{question.text}</p>}
+            {question.text && <p>{rich(question.text)}</p>}
             <Tex lines={question.lines} />
           </div>
         </div>
