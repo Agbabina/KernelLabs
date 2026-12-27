@@ -26,8 +26,11 @@ function renderInline(text: string, keyPrefix = 'inline'): ReactNode[] {
 }
 
 function isBlockStart(line: string) {
-  return /^#{1,6}\s|^\s*[-*+]\s|^\s*\d+\.\s|^>\s?|^```|^\$\$\s*$|^\\\[\s*$/.test(line)
+  return /^#{1,6}\s|^\s*[-*+]\s|^\s*\d+\.\s|^>\s?|^```|^\$\$\s*$|^\\\[\s*$|^\s*\|/.test(line)
 }
+
+const tableCells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim())
+const isTableDivider = (line: string) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line)
 
 export function renderMarkdown(markdown: string): ReactNode[] {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
@@ -69,6 +72,20 @@ export function renderMarkdown(markdown: string): ReactNode[] {
         <pre key={blocks.length} className="pipeline-code">
           <code data-language={language || undefined}>{code.join('\n')}</code>
         </pre>,
+      )
+      continue
+    }
+
+    if (index + 1 < lines.length && line.includes('|') && isTableDivider(lines[index + 1])) {
+      const headers = tableCells(line)
+      index += 2
+      const rows: string[][] = []
+      while (index < lines.length && lines[index].includes('|') && lines[index].trim()) rows.push(tableCells(lines[index++]))
+      blocks.push(
+        <div key={`table-${blocks.length}`} className="pipeline-table-wrap"><table className="pipeline-markdown-table">
+          <thead><tr>{headers.map((cell, column) => <th key={`head-${column}`}>{renderInline(cell, `table-${blocks.length}-head-${column}`)}</th>)}</tr></thead>
+          <tbody>{rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`}>{headers.map((_, column) => <td key={`cell-${column}`}>{renderInline(row[column] ?? '', `table-${blocks.length}-${rowIndex}-${column}`)}</td>)}</tr>)}</tbody>
+        </table></div>,
       )
       continue
     }

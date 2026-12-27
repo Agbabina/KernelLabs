@@ -7,7 +7,7 @@ import { useCountdown } from '../study/useCountdown'
 import type { Note } from '../storage/types'
 import { CbtTest } from './CbtTest'
 
-const TABS = ['Flashcards', 'Quizzes', 'Exams', 'To-dos'] as const
+const TABS = ['Flashcards', 'Quizzes', 'CBTs', 'Exams', 'To-dos'] as const
 
 interface Props {
   todos: Note[]
@@ -15,10 +15,12 @@ interface Props {
   onAddTodo: (title: string) => void
   onOpenTasks: () => void
   onOpenPipelines: () => void
+  initialTab?: (typeof TABS)[number]
 }
 
-export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipelines }: Props) {
+export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipelines, initialTab }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Flashcards')
+  useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
   const [library, setLibrary] = useState(loadLibrary)
   const [test, setTest] = useState<string | null>(null)
   const change = (next: Library) => { saveLibrary(next); setLibrary(next) }
@@ -64,6 +66,9 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
           </div>
         ))
         : empty('No quizzes yet. Run a Quiz card to make one.'))}
+      {tab === 'CBTs' && ((library.cbts ?? []).length
+        ? (library.cbts ?? []).map((quiz) => <QuizRunner key={quiz.id} quiz={quiz} cbt onScore={(score) => change({ ...library, cbts: (library.cbts ?? []).map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />)
+        : empty('No CBTs yet. Run a Timed CBT Exam card to create one.'))}
       {tab === 'Exams' && (library.exams.length
         ? library.exams.map((exam) => <ExamPaper key={exam.id} exam={exam} />)
         : empty('No exams yet. Run a Practice Exam card to make one.'))}
@@ -81,13 +86,37 @@ function Flashcards({ library, onChange }: { library: Library; onChange: (next: 
   const matches = library.cards.filter((card) => `${card.front} ${card.back} ${card.topic}`.toLowerCase().includes(words))
   const due = dueCards<SavedCard>(matches, Date.now())
   const current = due[0]
+  const [editing, setEditing] = useState<SavedCard | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const [front, setFront] = useState('')
+  const [back, setBack] = useState('')
+  const [topic, setTopic] = useState('')
+  function edit(card?: SavedCard) {
+    setFormOpen(Boolean(card));
+    setEditing(card ?? null); setFront(card?.front ?? ''); setBack(card?.back ?? ''); setTopic(card?.topic ?? 'General')
+  }
+  function saveCard(event: React.FormEvent) {
+    event.preventDefault()
+    if (!front.trim() || !back.trim()) return
+    const card: SavedCard = { id: editing?.id ?? crypto.randomUUID(), source: editing?.source ?? 'manual', front: front.trim(), back: back.trim(), topic: topic.trim() || 'General', schedule: editing?.schedule }
+    onChange({ ...library, cards: editing ? library.cards.map((item) => item.id === card.id ? card : item) : [card, ...library.cards] })
+    edit()
+    setFormOpen(false)
+  }
 
   return (
     <>
       <div className="plan-toolbar">
         <input aria-label="Search flashcards" placeholder="Search flashcards…" value={query} onChange={(event) => setQuery(event.target.value)} />
         <button type="button" onClick={() => { setReviewing(!reviewing); setShown(false) }}>{reviewing ? 'Show all' : `Review (${due.length} due)`}</button>
+        <button type="button" onClick={() => { edit(); setFormOpen(true) }}>Create flashcard</button>
       </div>
+      {formOpen && <form className="study-card study-card-form" onSubmit={saveCard}>
+        <label>Front<input aria-label="Flashcard front" value={front} onChange={(event) => setFront(event.target.value)} /></label>
+        <label>Back<textarea aria-label="Flashcard back" rows={3} value={back} onChange={(event) => setBack(event.target.value)} /></label>
+        <label>Topic<input aria-label="Flashcard topic" value={topic} onChange={(event) => setTopic(event.target.value)} /></label>
+        <button type="submit">Save flashcard</button><button type="button" onClick={() => edit()}>Cancel</button>
+      </form>}
       {reviewing ? (current ? (
         <div className="study-card study-review">
           <small>{current.topic}</small>
@@ -111,6 +140,7 @@ function Flashcards({ library, onChange }: { library: Library; onChange: (next: 
               <summary>{renderMarkdown(card.front)}</summary>
               {renderMarkdown(card.back)}
               <small>{card.topic}</small>
+              <button type="button" onClick={() => edit(card)}>Edit</button>
               <button type="button" onClick={() => onChange({ ...library, cards: library.cards.filter((item) => item.id !== card.id) })}>Delete</button>
             </details>
           ))}
@@ -120,14 +150,24 @@ function Flashcards({ library, onChange }: { library: Library; onChange: (next: 
   )
 }
 
-function QuizRunner({ quiz, onScore }: { quiz: SavedQuiz; onScore: (score: number) => void }) {
+function QuizRunner({ quiz, onScore, cbt = false }: { quiz: SavedQuiz; onScore: (score: number) => void; cbt?: boolean }) {
   const [answers, setAnswers] = useState<Record<number, number>>({})
   const [checked, setChecked] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+  const [minutes, setMinutes] = useState(cbt ? 30 : 10)
+  const [started, setStarted] = useState(false)
+  useEffect(() => {
+    if (!started || checked || seconds <= 0) return
+    const timer = window.setInterval(() => setSeconds((left) => left - 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [started, checked, seconds])
+  useEffect(() => { if (started && seconds === 0 && !checked) { setChecked(true); onScore(quiz.questions.filter((q, i) => answers[i] === q.answer).length) } }, [seconds, started, checked, answers, onScore, quiz.questions])
   const score = quiz.questions.filter((q, i) => answers[i] === q.answer).length
   return (
     <details className="study-card">
       <summary>{quiz.title} · {quiz.questions.length} questions{quiz.best !== undefined && ` · best ${quiz.best}`}</summary>
-      {quiz.questions.map((q, i) => (
+      {!started && !checked ? <div className="plan-toolbar"><label>Time limit <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}><option value={5}>5 minutes</option><option value={10}>10 minutes</option><option value={20}>20 minutes</option><option value={30}>30 minutes</option></select></label><button type="button" onClick={() => { setSeconds(minutes * 60); setStarted(true) }}>Start timed {cbt ? 'CBT' : 'quiz'}</button></div> : <p className="study-timer" role="timer">{checked ? 'Attempt finished' : `Time left ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</p>}
+      {started && quiz.questions.map((q, i) => (
         <fieldset key={i} disabled={checked}>
           <legend>{renderMarkdown(q.question)}</legend>
           {q.options.map((option, n) => (
@@ -142,7 +182,7 @@ function QuizRunner({ quiz, onScore }: { quiz: SavedQuiz; onScore: (score: numbe
       <div className="plan-toolbar">
         {checked
           ? <><strong>{score} / {quiz.questions.length}</strong><button type="button" onClick={() => { setAnswers({}); setChecked(false) }}>Try again</button></>
-          : <button type="button" onClick={() => { setChecked(true); onScore(score) }}>Check answers</button>}
+          : <button type="button" disabled={!started} onClick={() => { setChecked(true); onScore(score) }}>Submit and grade</button>}
       </div>
     </details>
   )
@@ -150,8 +190,6 @@ function QuizRunner({ quiz, onScore }: { quiz: SavedQuiz; onScore: (score: numbe
 
 function ExamPaper({ exam }: { exam: SavedExam }) {
   const [marking, setMarking] = useState(false)
-  const [endsAt, setEndsAt] = useState<number | null>(null)
-  const [given, setGiven] = useState<Record<number, number>>({})
   const total = exam.questions.reduce((sum, q) => sum + q.marks, 0)
   const scored = Object.values(given).reduce((sum, mark) => sum + mark, 0)
   const left = useCountdown(endsAt)
@@ -159,28 +197,15 @@ function ExamPaper({ exam }: { exam: SavedExam }) {
   return (
     <details className="study-card">
       <summary>{exam.title} · {total} marks</summary>
-      <div className="plan-toolbar">
-        {endsAt === null
-          ? <button type="button" onClick={() => { setMarking(false); setEndsAt(Date.now() + Math.max(10, total) * 60_000) }}>Start timed exam ({Math.max(10, total)} min)</button>
-          : <><strong className="cbt-timer">{over ? 'Time is up' : clock(left)}</strong><button type="button" onClick={() => { setEndsAt(null); setMarking(true) }}>Finish and mark</button></>}
-      </div>
       {exam.questions.map((q, i) => (
         <section key={i}>
           <strong>{i + 1}. ({q.marks} marks, {q.difficulty})</strong>
           {renderMarkdown(q.question)}
-          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} readOnly={over} />
-          {marking && (
-            <div>
-              <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>
-              <label>Your marks <input type="number" min={0} max={q.marks} value={given[i] ?? ''} onChange={(event) => setGiven({ ...given, [i]: Math.min(q.marks, Math.max(0, Number(event.target.value))) })} /> / {q.marks}</label>
-            </div>
-          )}
+          <textarea aria-label={`Answer to question ${i + 1}`} rows={3} />
+          {marking && <div className="study-right">{renderMarkdown(q.answer)}{q.markingPoints.map((point) => <div key={point}>✓ {point}</div>)}</div>}
         </section>
       ))}
-      <div className="plan-toolbar">
-        <button type="button" disabled={endsAt !== null} onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button>
-        {marking && <strong>Score: {scored} / {total}</strong>}
-      </div>
+      <div className="plan-toolbar"><button type="button" onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button></div>
     </details>
   )
 }

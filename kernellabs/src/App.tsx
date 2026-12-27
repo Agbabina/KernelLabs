@@ -115,6 +115,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [view, setView] = useState<'notes' | 'pipelines' | 'study'>('notes')
+  const [studyTab, setStudyTab] = useState<'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams'>('Flashcards')
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
   const [activePipelineId, setActivePipelineId] = useState('')
@@ -662,6 +663,7 @@ export default function App() {
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
             onOpenPipelines={() => setView('pipelines')}
+            initialTab={studyTab}
             onUpdate={update}
             onAddTodo={(title) => addTodos([{ title }])}
             onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); setView('notes') } }}
@@ -707,6 +709,7 @@ export default function App() {
                 focusedCardId={focusedPipelineCard}
                 onChange={(next) => updatePipelineData(activePipeline.id, () => next)}
                 onRunCard={(cardId) => { void runPipelineCard(cardId, activePipeline.id) }}
+                onOpenStudy={(tab) => { setStudyTab(tab); setView('study') }}
                 onOpenNote={(noteId) => { setActiveId(noteId); setView('notes') }}
               />
             )}

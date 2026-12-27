@@ -19,6 +19,7 @@ export type PipelineAction =
   | 'quiz'
   | 'flashcards-json'
   | 'quiz-json'
+  | 'cbt-json'
   | 'exam-json'
   | 'todo-json'
   | 'marking-scheme'

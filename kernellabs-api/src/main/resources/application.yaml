@@ -1,8 +1,9 @@
+
+
 spring:
   application:
     name: kernellabs-api
-
 ai:
-  url: ${AI_URL:https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
-  api-key: ${AI_API_KEY:${GEMINI_API_KEY:}}
-  model: ${AI_MODEL:gemini-3.8-flash}
+  url: ${AI_URL:https://api.groq.com/openai/v1/chat/completions}
+  api-key: ${AI_API_KEY:}
+  model: ${AI_MODEL:openai/gpt-oss-120b}

@@ -16,6 +16,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { BookmarkCheck } from 'lucide-react'
 import type { PageRef } from '../editor/pages'
 import { StudyActions } from '../study/StudyActions'
 import { isStudyAction } from '../study/outputs'
@@ -38,6 +39,7 @@ type CardNodeData = PipelineCard & Record<string, unknown> & {
   onDelete: () => void
   onRun: () => void
   onOpenNote?: () => void
+  onOpenStudy?: () => void
 }
 
 type PipelineFlowNode = Node<CardNodeData, 'pipelineCard'>
@@ -57,12 +59,18 @@ const typeLabel = {
 } as const
 
 const runLabel = { ask: 'Run', insert: 'Insert', create: 'Create note', note: 'Load note' } as const
+const studyDestinationFor = (action: PipelineCard['action']): 'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams' | null =>
+  action === 'flashcards-json' ? 'Flashcards'
+    : action === 'exam-json' ? 'Exams'
+      : action === 'cbt-json' ? 'CBTs'
+        : action === 'quiz-json' ? 'Quizzes' : null
 
 export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'data'>) {
   const blocked = Boolean(data.blockedReason)
   const running = data.status === 'running'
   const workWords = ['Cogitating', 'Sleuthing', 'Working', 'Verifying', 'Crystallizing']
   const [workIndex, setWorkIndex] = useState(0)
+  const studyDestination = studyDestinationFor(data.action)
   useEffect(() => {
     if (!running) { setWorkIndex(0); return }
     const timer = window.setInterval(() => setWorkIndex((index) => (index + 1) % workWords.length), 1400)
@@ -125,6 +133,7 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
               <optgroup label="Saved to Study">
                 <option value="flashcards-json">Flashcards</option>
                 <option value="quiz-json">Quiz</option>
+                <option value="cbt-json">Timed CBT exam</option>
                 <option value="exam-json">Practice exam</option>
                 <option value="todo-json">To-dos</option>
               </optgroup>
@@ -223,9 +232,6 @@ export function PipelineCardView({ data }: Pick<NodeProps<PipelineFlowNode>, 'da
               note: 'The note content will appear here',
             }[data.type]}
       </output>
-      {data.status === 'success' && data.output && (data.type === 'note' || (data.type === 'ask' && !isStudyAction(data.action))) && (
-        <StudyActions text={data.output} source={data.id} />
-      )}
       {(data.type === 'create' || data.type === 'note') && data.targetNoteId &&
         data.notes.some((note) => note.id === data.targetNoteId) && (
         <button type="button" className="nodrag pipeline-open-note" onClick={data.onOpenNote}>Open note</button>
@@ -244,6 +250,7 @@ interface Props {
   onChange: (pipeline: PipelineData) => void
   onRunCard: (cardId: string) => void
   onOpenNote?: (noteId: string) => void
+  onOpenStudy?: (tab: 'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams') => void
 }
 
 function createCard(
@@ -261,6 +268,7 @@ function createCard(
     quiz: 'Quiz Mode',
     'flashcards-json': 'Flashcards',
     'quiz-json': 'Quiz',
+    'cbt-json': 'CBT Examination',
     'exam-json': 'Practice Exam',
     'todo-json': 'To-dos',
     'marking-scheme': 'Marking Scheme',
@@ -281,6 +289,7 @@ function createCard(
     'cbt-exam': 'Create a computer-based test with multiple-choice questions, four options, correct answers, and explanations.',
     'flashcards-json': 'Make active-recall flashcards from the source.',
     'quiz-json': 'Make a multiple-choice quiz from the source with mixed difficulty.',
+    'cbt-json': 'Create a timed CBT exam with four options per question and an answer key.',
     'exam-json': 'Set an exam from the source with a marking scheme.',
     'todo-json': 'List the study tasks in the source as to-dos.',
     quiz: 'Create an interactive revision quiz from the source with mixed difficulty and answers.',
@@ -347,7 +356,7 @@ function cardBlockedReason(pipeline: PipelineData, card: PipelineCard, notes: Pa
   return missingInputs || missingNote || unavailableNote || missingConnection || missingPrompt
 }
 
-function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCard, onOpenNote }: Props) {
+function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCard, onOpenNote, onOpenStudy }: Props) {
   const pipeline = useMemo(() => normalizePipeline(value, true), [value])
   const latest = useRef({ pipeline, onChange, notes, onRunCard })
   latest.current = { pipeline, onChange, notes, onRunCard }
@@ -393,6 +402,7 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
         onChange: (patch) => updateCard(card.id, patch),
         onDelete: () => deleteCard(card.id),
         onRun: () => latest.current.onRunCard(card.id),
+        onOpenStudy: studyDestinationFor(card.action) ? () => onOpenStudy?.(studyDestinationFor(card.action)!) : undefined,
         onOpenNote: () => { if (card.targetNoteId) onOpenNote?.(card.targetNoteId) },
       },
     }
@@ -573,6 +583,10 @@ function PipelineFlow({ pipeline: value, notes, focusedCardId, onChange, onRunCa
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'quiz-json')} onClick={() => addAt('ask', undefined, 'quiz-json')}>
           <strong>Quiz Mode</strong>
           <span>Create an interactive revision quiz with mixed difficulty.</span>
+        </button>
+        <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'cbt-json')} onClick={() => addAt('ask', undefined, 'cbt-json')}>
+          <strong>Timed CBT Exam</strong>
+          <span>Generate objective questions and take the timed attempt in Study.</span>
         </button>
         <button type="button" draggable onDragStart={(event) => addFromPalette(event, 'ask', 'flashcards-json')} onClick={() => addAt('ask', undefined, 'flashcards-json')}>
           <strong>Flashcards</strong>
