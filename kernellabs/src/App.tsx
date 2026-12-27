@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Editor } from './editor/Editor'
 import { PagesContext, type PagesApi, type TaskAddResult } from './editor/pages'
 import { openStore } from './storage'
@@ -25,6 +25,8 @@ import { PipelineCanvas } from './pipelines/PipelineCanvas'
 import { EMPTY_PIPELINE, cardInputs, resetCardAndDependents, updateCardStatus, type PipelineBoard, type PipelineData } from './pipelines/types'
 import { upsertPipelineResult } from './pipelines/results'
 import { newNoteContent, noteTitleFor, noteToText } from './pipelines/notes'
+
+const SolutionsView = lazy(() => import('./solutions/SolutionsView'))
 
 const TASK_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
@@ -114,7 +116,7 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines' | 'study'>('notes')
+  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
   const [studyTab, setStudyTab] = useState<'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams'>('Flashcards')
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
@@ -229,7 +231,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
       const key = e.key.toLowerCase()
       if (key === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (key === 'n') { e.preventDefault(); create(null) }
@@ -623,7 +625,7 @@ export default function App() {
 
   return (
     <PagesContext.Provider value={pages}>
-    <div className="app">
+    <div className={view === 'solutions' ? 'app solving' : 'app'}>
       <aside>
         <p className="brand">Vord</p>
         <button className="action" onClick={() => setPalette(true)}>Search <kbd>Ctrl K</kbd></button>
@@ -631,6 +633,7 @@ export default function App() {
         <button className="action" onClick={addDatabase}>New database</button>
         <button className="action" aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}>Pipelines</button>
         <button className="action" aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}>Study</button>
+        <button className="action" aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}>Solutions</button>
         <p className="section">Pages</p>
         <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
         <section className="appearance" aria-label="Appearance settings">
@@ -659,7 +662,11 @@ export default function App() {
       </aside>
       <main>
         {error && <p className="error" role="alert">{error}</p>}
-        {view === 'study' ? (
+        {view === 'solutions' ? (
+          <Suspense fallback={<p>Loading…</p>}>
+            <SolutionsView onExit={() => setView('notes')} />
+          </Suspense>
+        ) : view === 'study' ? (
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
             onOpenPipelines={() => setView('pipelines')}

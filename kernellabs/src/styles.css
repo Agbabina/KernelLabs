@@ -82,7 +82,7 @@ aside button {
 aside button:hover { background: var(--hover); }
 aside button:active { transform: scale(0.97); }
 
-.action { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
+aside .action { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; }
 
 .brand {
   display: flex;
