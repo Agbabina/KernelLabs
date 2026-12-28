@@ -1,0 +1,27 @@
+/* Code and drawing blocks (kept separate from the main stylesheet). */
+.code-block { position: relative; }
+.code-block[data-selected='true'] { box-shadow: 0 0 0 2px var(--accent); border-radius: 8px; }
+
+/* Excalidraw drawing block */
+.excalidraw-block { margin: 1em 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.excalidraw-block[data-selected='true'] { box-shadow: 0 0 0 2px var(--accent); }
+.excalidraw-body { position: relative; min-height: 80px; }
+.excalidraw-preview { display: block; width: 100%; }
+.excalidraw-hint {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 140px; color: var(--muted); cursor: pointer;
+  background: color-mix(in srgb, var(--side) 70%, transparent);
+}
+.excalidraw-hint span { font-size: 22px; }
+.excalidraw-stage { height: min(60vh, 520px); overflow: hidden; }
+.excalidraw-stage .excalidraw { position: relative; height: 100%; }
+.excalidraw-stage .excalidraw canvas { position: absolute; inset: 0; }
+.excalidraw-bar {
+  display: flex; justify-content: flex-end; gap: 8px; padding: 6px 8px;
+  border-top: 1px solid var(--line); background: var(--side);
+}
+.excalidraw-bar button {
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  border-radius: 6px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+}
+.excalidraw-bar button:hover { background: var(--hover); }
