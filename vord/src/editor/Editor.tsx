@@ -172,6 +172,8 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
       chain.setCallout({ type: 'example' }).run()
     } else if (value === 'hint') {
       chain.setCallout({ type: 'tip' }).run()
+    } else if (value === 'drawing') {
+      chain.insertContent({ type: 'excalidraw', attrs: { scene: '' } }).run()
     } else if (value === 'handwrite') {
       setHandwriting(true)
     } else if (value === 'new') {
@@ -189,6 +191,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
         <button type="button" title="Bold" aria-label="Bold" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></button>
         <button type="button" title="Italic" aria-label="Italic" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><em>I</em></button>
         <button type="button" title="Strikethrough" aria-label="Strikethrough" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleStrike().run()}><s>S</s></button>
+        <button type="button" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleCode().run()}><code>{'</>'}</code></button>
         <span className="toolbar-divider" aria-hidden="true" />
         <button type="button" title="Heading 1" aria-label="Heading 1" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
         <button type="button" title="Heading 2" aria-label="Heading 2" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
@@ -211,6 +214,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
           <option value="problem">Problem</option>
           <option value="exercise">Exercise callout</option>
           <option value="hint">Hint callout</option>
+          <option value="drawing">Drawing</option>
           <option value="handwrite">Handwritten note…</option>
           {allTemplates().map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           <option value="new">Make your own…</option>

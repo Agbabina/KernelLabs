@@ -2,8 +2,11 @@ import { MathfieldElement } from 'mathlive'
 import 'mathlive/fonts.css'
 import { useEffect, useRef } from 'react'
 
-MathfieldElement.fontsDirectory = null
-MathfieldElement.soundsDirectory = null
+// The element is undefined when the module loads under jsdom; only browsers need these paths.
+if (MathfieldElement) {
+  MathfieldElement.fontsDirectory = null
+  MathfieldElement.soundsDirectory = null
+}
 
 interface Props { value: string; label: string; autoFocus: boolean; onChange: (latex: string) => void; onEnter: (latex: string) => void }
 

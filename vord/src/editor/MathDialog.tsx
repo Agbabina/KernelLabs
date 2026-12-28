@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { MathTarget } from './extensions'
 
 // Fonts are bundled by the import above and sounds are off, so nothing is fetched online.
-MathfieldElement.fontsDirectory = null
-MathfieldElement.soundsDirectory = null
+// The element is undefined when the module loads under jsdom; only browsers need these paths.
+if (MathfieldElement) {
+  MathfieldElement.fontsDirectory = null
+  MathfieldElement.soundsDirectory = null
+}
 
 interface Props { target: MathTarget; onSave: (latex: string) => void; onCancel: () => void }
 
