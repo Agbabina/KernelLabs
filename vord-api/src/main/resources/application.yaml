@@ -1,0 +1,14 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+    name:
+      vord-api 
+
+ai:
+  groq:
+    key: ${GROQ_API_KEY:}
+  nvidia:
+    key1: ${NVIDIA_API_KEY_1:}
+    key2: ${NVIDIA_API_KEY_2:}
+  openrouter:
+    key: ${OPENROUTER_API_KEY:}

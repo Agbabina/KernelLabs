@@ -9,7 +9,7 @@
 *.zip
 /hs_err_pid*.log
 /replay_pid*.log
-/kernellabs-api/.env
+/vord-api/.env
 /replay_pid16448.log
 /replay_pid17044.log
 /replay_pid1796.log
@@ -19,6 +19,9 @@
 
 # Optional local font overrides: drop your own .ttf files here to replace the bundled fonts.
 # The app uses them automatically; the repository ships self-hosted fonts via npm instead.
-/kernellabs/public/fonts/*.ttf
+/vord/public/fonts/*.ttf
 .npm-cache/
-.npm-cache/
+
+# Folders from before the rename to Vord. They can be deleted.
+/kernellabs/
+/kernellabs-api/
