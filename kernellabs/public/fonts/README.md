@@ -14,3 +14,7 @@ names below and it takes precedence over the bundled font — no code changes ne
 | `Caveat.ttf`           | Caveat            | The handwriting editor font       |
 
 The `.ttf` files are intentionally gitignored so each machine can carry its own copies.
+
+## Fonts stored here
+- `SpaceGrotesk.woff2`: Space Grotesk, © The Space Grotesk Project Authors, SIL Open Font License 1.1.
+- `Excalifont-*.woff2`: Excalifont from the Excalidraw project, SIL Open Font License 1.1.

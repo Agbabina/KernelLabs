@@ -1,0 +1,18 @@
+.history-view { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+.history-view h2 { font-size: 16px; margin: 24px 0 8px; }
+.history-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-actions button, .history-actions label, .history-change summary button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); color: var(--text); cursor: pointer; }
+.history-actions label { position: relative; }
+.history-actions input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.history-change { border: 1px solid var(--line); border-radius: 10px; background: var(--side); margin-bottom: 6px; padding: 8px 12px; }
+.history-change summary { cursor: pointer; }
+.history-change summary span { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--accent); }
+.history-change summary span[data-kind='new'] { color: var(--answer); }
+.history-change summary span[data-kind='deleted'] { color: #c0314b; }
+.history-change summary button { margin-left: 10px; padding: 3px 10px; font-size: 12px; }
+.history-change pre { overflow: auto; max-height: 320px; font: 12px/1.6 var(--code-font); white-space: pre-wrap; }
+.history-change [data-line='added'] { background: color-mix(in srgb, var(--answer) 16%, transparent); }
+.history-change [data-line='removed'] { background: color-mix(in srgb, #c0314b 16%, transparent); }
+.history-commit { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--side); color: var(--text); text-align: left; cursor: pointer; }
+.history-commit[aria-pressed='true'] { border-color: var(--accent); }
+.history-commit small { color: var(--muted); }

@@ -16,10 +16,12 @@ import type { DatabaseProperty, Note } from './storage/types'
 import { DatabaseView } from './ui/DatabaseView'
 import { CalendarView } from './ui/PlanningViews'
 import { QuickTask } from './ui/QuickTask.tsx'
-import { GitView } from './ui/GitView'
 import { SidebarCalendar } from './ui/SidebarCalendar'
 import { dayKey } from './ui/planning'
 import { fadeUp, staggerIn } from './ui/motion'
+import { FONTS, isEditorFont, type EditorFont } from './preferences'
+import { HistoryView } from './ui/HistoryView'
+import './features.css'
 import { PageTree } from './ui/PageTree'
 import { Palette } from './ui/Palette'
 import { QuickCapture } from './ui/QuickCapturePanel'
@@ -63,12 +65,9 @@ type Services = {
   pipelineSaver: ReturnType<typeof createPipelineSaver>
 }
 type ThemePreference = 'system' | 'light' | 'dark'
-type EditorFont = 'sans' | 'serif' | 'mono' | 'hand'
 
 const isThemePreference = (value: string): value is ThemePreference =>
   value === 'system' || value === 'light' || value === 'dark'
-const isEditorFont = (value: string): value is EditorFont =>
-  value === 'sans' || value === 'serif' || value === 'mono' || value === 'hand'
 
 const readTheme = (): ThemePreference => {
   const value = localStorage.getItem('kernellabs.theme')
@@ -77,7 +76,7 @@ const readTheme = (): ThemePreference => {
 
 const readEditorFont = (): EditorFont => {
   const value = localStorage.getItem('kernellabs.editorFont')
-  return value === 'serif' || value === 'mono' || value === 'hand' ? value : 'sans'
+  return isEditorFont(value) ? value : 'sans'
 }
 
 let loading: Promise<Services & { notes: Note[]; pipelines: PipelineBoard[] }> | undefined
@@ -723,7 +722,7 @@ export default function App() {
     fadeUp(mainRef.current.firstElementChild ?? mainRef.current)
     if (view === 'today') staggerIn('.today-task')
     if (view === 'books') staggerIn('.book-card')
-    if (view === 'git') staggerIn('.git-commit')
+    if (view === 'git') staggerIn('.history-commit')
   }, [view, activeId])
 
   return (
@@ -778,7 +777,7 @@ export default function App() {
         <details className="sidebar-settings">
           <summary>Preferences</summary>
           <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-          <label>Editor font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="hand">Handwriting</option></select></label>
+          <label>Font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}>{FONTS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
         </details>
       </aside>
       <main ref={mainRef}>
@@ -809,7 +808,17 @@ export default function App() {
         ) : view === 'calendar' ? (
           <section className="calendar-workspace"><header className="workspace-heading"><div><p className="workspace-kicker">PLAN YOUR WORK</p><h1>Calendar</h1><p>Drag tasks onto a date, or choose a day in the task table.</p></div></header><CalendarView rows={taskRows} onUpdate={update} /></section>
         ) : view === 'git' ? (
-          <GitView />
+          <HistoryView
+            notes={notes}
+            pipelines={pipelines}
+            onRestoreNote={(note) => update(note)}
+            onRestoreBackup={async (backup) => {
+              for (const note of backup.notes) services.current?.saver.save(note)
+              for (const board of backup.pipelines) services.current?.pipelineSaver.save(board)
+              // Wait until everything is written before the page reloads.
+              while (services.current?.saver.isBusy() || services.current?.pipelineSaver.isBusy()) await new Promise((done) => setTimeout(done, 100))
+            }}
+          />
         ) : view === 'books' ? (
           <section className="books-workspace">
             <header className="workspace-heading"><div><p className="workspace-kicker">YOUR LIBRARY</p><h1>Books</h1><p>A book collects pages — and other books — into one volume.</p></div><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> New book</button></header>
