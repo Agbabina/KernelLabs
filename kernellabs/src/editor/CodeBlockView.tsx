@@ -8,6 +8,8 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
 import { StreamLanguage } from '@codemirror/language'
 import { cpp, csharp, java } from '@codemirror/legacy-modes/mode/clike'
+import { go } from '@codemirror/legacy-modes/mode/go'
+import { rust } from '@codemirror/legacy-modes/mode/rust'
 import { tags } from '@lezer/highlight'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { TextSelection } from '@tiptap/pm/state'
@@ -42,15 +44,17 @@ function languageSupport(language: string, source = ''): Extension {
       case 'java': return StreamLanguage.define(java)
       case 'cpp': return StreamLanguage.define(cpp)
       case 'csharp': return StreamLanguage.define(csharp)
+      case 'go': return StreamLanguage.define(go)
+      case 'rust': return StreamLanguage.define(rust)
       default: return javascript()
     }
   })()
-  const spaces = selected === 'python' ? 4 : 2
-  return [parser, indentUnit.of(' '.repeat(spaces))]
+  const indentation = selected === 'go' ? '\t' : ' '.repeat(selected === 'python' || selected === 'rust' ? 4 : 2)
+  return [parser, indentUnit.of(indentation)]
 }
 
 function completionSource(context: CompletionContext, language: string) {
-  const before = context.matchBefore(/[\w#]*/)
+  const before = context.matchBefore(/[\w#]*/);
   if (!before || (!before.text && !context.explicit)) return null
   return {
     from: before.from,
@@ -198,7 +202,7 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
         onChange={(event) => updateAttributes({ language: event.target.value || null })}
       >
         <option value="">auto</option>
-        {['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp']
+        {['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp', 'go', 'rust']
           .filter((item) => languages.includes(item))
           .map((item) => (
             <option key={item} value={item}>
