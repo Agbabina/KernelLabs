@@ -83,7 +83,7 @@ export const createExtensions = (
     onClick: (node, pos) => editMath({ type: 'blockMath', pos, latex: node.attrs.latex }),
   }),
   TableKit.configure({ table: { resizable: true } }),
-  Placeholder.configure({ placeholder: placeholder ?? "Press ↓ for commands, '[[ to link a page" }),
+  Placeholder.configure({ placeholder: placeholder ?? "Press ↓ for commands, '[[' to link a page" }),
   MathShortcuts,
   SlashMenu,
   InlineCodeShortcut,
