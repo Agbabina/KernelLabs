@@ -21,6 +21,7 @@ import { dayKey } from './ui/planning'
 import { fadeUp, staggerIn } from './ui/motion'
 import { FONTS, isEditorFont, type EditorFont } from './preferences'
 import { HistoryView } from './ui/HistoryView'
+import { ExportNote } from './export/ExportNote'
 import './features.css'
 import { PageTree } from './ui/PageTree'
 import { Palette } from './ui/Palette'
@@ -916,6 +917,7 @@ export default function App() {
               {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
               <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); setView('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
             </section>}
+            <ExportNote title={active.title} content={active.content} />
             <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
           </section>
         ) : null}

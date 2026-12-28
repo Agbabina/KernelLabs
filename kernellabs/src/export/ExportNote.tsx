@@ -1,0 +1,50 @@
+import type { JSONContent } from '@tiptap/core'
+import { useRef, useState } from 'react'
+import { makePdf, pdfName } from '../solutions/pdf'
+import { downloadFile } from '../solutions/share'
+import { noteToHtml, noteToTex, texDocument } from './note'
+import { loadLook, lookVars, PDF_LOOKS, saveLook } from './styles'
+import './sheet.css'
+
+export function ExportNote({ title, content }: { title: string; content: JSONContent }) {
+  const [look, setLook] = useState(loadLook)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const holder = useRef<HTMLDivElement>(null)
+
+  async function pdf() {
+    setBusy(true)
+    setError('')
+    const sheet = document.createElement('article')
+    sheet.className = 'sheet'
+    Object.assign(sheet.style, { fontFamily: look.font })
+    sheet.style.setProperty('--pdf-accent', look.accent)
+    sheet.style.setProperty('--pdf-second', look.second)
+    // Each top-level block is one piece, so pages break between them.
+    const pieces = [`<div class="sheet-cover"><small>Vord notes</small><h1></h1></div>`, ...(content.content ?? []).map(noteToHtml)]
+    sheet.innerHTML = pieces.map((piece) => `<div data-pdf-block>${piece}</div>`).join('')
+    sheet.querySelector('h1')!.textContent = title
+    holder.current!.replaceChildren(sheet)
+    try {
+      downloadFile(new File([await makePdf(sheet, look)], pdfName(title), { type: 'application/pdf' }))
+    } catch (e) {
+      setError(`Could not make the PDF: ${e instanceof Error ? e.message : 'try again'}`)
+    }
+    holder.current?.replaceChildren()
+    setBusy(false)
+  }
+
+  const tex = () => downloadFile(new File([texDocument(title, noteToTex(content))], pdfName(title).replace(/pdf$/, 'tex'), { type: 'application/x-tex' }))
+
+  return (
+    <div className="export-bar" style={lookVars(look) as React.CSSProperties}>
+      <select aria-label="PDF style" value={look.key} onChange={(e) => { saveLook(e.target.value); setLook(loadLook()) }}>
+        {PDF_LOOKS.map((item) => <option key={item.key} value={item.key}>{item.name} style</option>)}
+      </select>
+      <button type="button" disabled={busy} onClick={() => void pdf()}>{busy ? 'Making PDF…' : 'Export PDF'}</button>
+      <button type="button" onClick={tex}>Export TeX</button>
+      {error && <span role="alert" className="error">{error}</span>}
+      <div className="sol-print" ref={holder} aria-hidden="true" />
+    </div>
+  )
+}

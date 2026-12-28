@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { MathField } from './MathField'
 import { RichText, type RichElement } from './RichText'
 import { TEMPLATES, type Template } from './templates'
-import { newBlock, type Block, type BlockType, type Solution } from './types'
+import { CALLOUT_KINDS, newBlock, type Block, type BlockType, type Solution } from './types'
 
 const ADD: [BlockType, string][] = [
-  ['step', 'Step'], ['equation', 'Equation'], ['text', 'Text'], ['heading', 'Heading'], ['answer', 'Final answer'],
+  ['step', 'Step'], ['equation', 'Equation'], ['text', 'Text'], ['heading', 'Heading'], ['callout', 'Callout'], ['answer', 'Final answer'],
 ]
 const NAMES: Record<BlockType, string> = {
-  heading: 'Heading', text: 'Text', equation: 'Equation', step: 'Step', answer: 'Final answer', image: 'Diagram',
+  heading: 'Heading', text: 'Text', equation: 'Equation', step: 'Step', answer: 'Final answer', image: 'Diagram', callout: 'Callout',
 }
 
 /** Shrinks a chosen picture so saved solutions and PDFs stay small. */
@@ -155,6 +155,16 @@ export function SolutionEditor({ solution, onChange }: { solution: Solution; onC
               </div>
               {block.type === 'heading' && <Text rows={1} value={block.text} label="Heading" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />}
               {block.type === 'text' && <RichText value={block.text} label="Explain in words" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />}
+              {block.type === 'callout' && (
+                <>
+                  <div className="sol-kinds">
+                    {Object.entries(CALLOUT_KINDS).map(([kind, name]) => (
+                      <button type="button" key={kind} aria-pressed={block.kind === kind} onClick={() => patch(block.id, { kind } as Partial<Block>)}>{name}</button>
+                    ))}
+                  </div>
+                  <RichText value={block.text} label="What should the reader remember? (**bold**, ==highlight==)" autoFocus={focusKey === `${block.id}:0`} onChange={(text) => patch(block.id, { text })} />
+                </>
+              )}
               {(block.type === 'step' || block.type === 'answer') && (
                 <RichText value={block.text} label={block.type === 'step' ? 'What happens in this step?' : 'Answer in words (optional)'} onChange={(text) => patch(block.id, { text })} />
               )}

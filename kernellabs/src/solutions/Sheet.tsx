@@ -2,7 +2,9 @@ import katex from 'katex'
 import { Fragment, type ReactNode } from 'react'
 import { parts } from './inline'
 import { cleanLatex, toDisplayLatex } from './latex'
-import type { Block, Solution } from './types'
+import { CALLOUT_KINDS, type Block, type Solution } from './types'
+import '../export/sheet.css'
+import { lookVars, type PdfLook } from '../export/styles'
 
 function Tex({ lines, inline }: { lines: string[]; inline?: boolean }) {
   const latex = toDisplayLatex(lines)
@@ -16,7 +18,11 @@ function Tex({ lines, inline }: { lines: string[]; inline?: boolean }) {
 /** Words with their inline maths typeset. */
 const rich = (text: string) => parts(text).map((part, i) => part.math
   ? <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(cleanLatex(part.value), { throwOnError: false }) }} />
-  : <Fragment key={i}>{part.value}</Fragment>)
+  : <Fragment key={i}>{marked(part.value)}</Fragment>)
+
+/** **bold** and ==highlighted== words. */
+const marked = (text: string) => text.split(/(\*\*[^*]+\*\*|==[^=]+==)/).map((piece, i) => i % 2 === 0 ? piece
+  : piece.startsWith('*') ? <strong key={i}>{piece.slice(2, -2)}</strong> : <mark key={i}>{piece.slice(2, -2)}</mark>)
 
 type Group = { key: string; node: ReactNode; heading?: boolean }
 
@@ -49,7 +55,9 @@ function groups(blocks: Block[]): Group[] {
     else if (block.type === 'equation') out.push({ key: block.id, node: <Tex lines={block.lines} /> })
     else if (block.type === 'step') {
       step++
-      out.push({ key: block.id, node: <><h3>Step {step}</h3>{block.text && <p>{rich(block.text)}</p>}<Tex lines={block.lines} /></> })
+      out.push({ key: block.id, node: <div className="sheet-card"><h3>Step {step}</h3>{block.text && <p>{rich(block.text)}</p>}<Tex lines={block.lines} /></div> })
+    } else if (block.type === 'callout') {
+      out.push({ key: block.id, node: <div className="sheet-card sheet-callout" data-kind={block.kind}><h3>{CALLOUT_KINDS[block.kind]}</h3><p>{rich(block.text)}</p></div> })
     } else if (block.type === 'answer') {
       out.push({ key: block.id, node: <div className="sheet-answer"><h3>Final answer</h3>{block.text && <p>{rich(block.text)}</p>}<Tex lines={block.lines} /></div> })
     } else if (block.type === 'image') {
@@ -61,11 +69,11 @@ function groups(blocks: Block[]): Group[] {
 }
 
 /** The typeset solution. The preview and the PDF both draw this. */
-export function Sheet({ solution }: { solution: Solution }) {
+export function Sheet({ solution, look }: { solution: Solution; look: PdfLook }) {
   const { question } = solution
   return (
-    <article className="sheet">
-      <div data-pdf-block><h1>{solution.title || 'Untitled solution'}</h1></div>
+    <article className="sheet" style={lookVars(look) as React.CSSProperties}>
+      <div data-pdf-block><div className="sheet-cover"><small>Vord solution</small><h1>{solution.title || 'Untitled solution'}</h1></div></div>
       {(question.text || toDisplayLatex(question.lines)) && (
         <div data-pdf-block>
           <div className="sheet-question">

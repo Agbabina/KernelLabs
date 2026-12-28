@@ -1,5 +1,5 @@
 /* Fonts that live inside the app. Both are under the SIL Open Font License, see public/fonts/README.md. */
-@font-face { font-family: 'Space Grotesk'; src: url('/fonts/SpaceGrotesk.woff2') format('woff2-variations'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('/fonts/SpaceGrotesk.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
 @font-face { font-family: 'Excalifont'; src: url('/fonts/Excalifont-0.woff2') format('woff2'); font-display: swap; unicode-range: U+462-463, U+472-475, U+4D8-4D9, U+4E2-4E3, U+4E6-4E9, U+4EE-4EF; }
 @font-face { font-family: 'Excalifont'; src: url('/fonts/Excalifont-1.woff2') format('woff2'); font-display: swap; unicode-range: U+2C7, U+2D8-2D9, U+2DB, U+2DD, U+302, U+306-307, U+30A-30C, U+326-328, U+212E, U+2211, U+FB01-FB02; }
 @font-face { font-family: 'Excalifont'; src: url('/fonts/Excalifont-2.woff2') format('woff2'); font-display: swap; unicode-range: U+37E, U+384-38A, U+38C, U+38E-393, U+395-3A1, U+3A3-3A8, U+3AA-3CF, U+3D7; }

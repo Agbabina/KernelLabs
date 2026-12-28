@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { loadLook, PDF_LOOKS, saveLook } from '../export/styles'
 import { makePdf, pdfName } from './pdf'
 import { canShareFile, downloadFile, sharePdf, whatsappLink } from './share'
 import { Sheet } from './Sheet'
 import { SolutionEditor } from './SolutionEditor'
 import { deleteSolution, loadSolutions, saveSolution } from './store'
 import { newSolution, type Solution } from './types'
+import '../export/sheet.css'
 import './solutions.css'
 
 export default function SolutionsView({ onExit }: { onExit: () => void }) {
+  const [look, setLook] = useState(loadLook)
   const [list, setList] = useState<Solution[] | null>(null)
   const [openId, setOpenId] = useState('')
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
@@ -32,13 +35,13 @@ export default function SolutionsView({ onExit }: { onExit: () => void }) {
     const timer = setTimeout(() => {
       const sheet = printable.current?.querySelector<HTMLElement>('.sheet')
       if (!sheet) return
-      makePdf(sheet).then(
+      makePdf(sheet, look).then(
         (blob) => { if (!stale) setFile(new File([blob], pdfName(open.title), { type: 'application/pdf' })) },
         (e) => { if (!stale) setError(`Could not make the PDF: ${e instanceof Error ? e.message : 'try again'}`) },
       )
     }, 100)
     return () => { stale = true; clearTimeout(timer) }
-  }, [mode, openId, attempt])
+  }, [mode, openId, attempt, look])
 
   const save = (solution: Solution) => {
     saveSolution(solution).then(() => setError(''), (e) => setError(`Could not save: ${String(e)}`))
@@ -108,7 +111,12 @@ export default function SolutionsView({ onExit }: { onExit: () => void }) {
         <SolutionEditor key={open.id} solution={open} onChange={change} />
       ) : (
         <div className="sol-scroll">
-          <div className="sol-preview"><Sheet solution={open} /></div>
+          <label className="sol-look">Style
+            <select value={look.key} onChange={(e) => { saveLook(e.target.value); setLook(loadLook()) }}>
+              {PDF_LOOKS.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
+            </select>
+          </label>
+          <div className="sol-preview" style={{ background: look.paper }}><Sheet solution={open} look={look} /></div>
           {fallback && (
             <div className="sol-fallback" role="status" ref={(box) => box?.scrollIntoView({ block: 'nearest' })}>
               <p>This device cannot attach the file for you, so the PDF was downloaded.</p>
@@ -116,7 +124,7 @@ export default function SolutionsView({ onExit }: { onExit: () => void }) {
               <a href={whatsappLink(open.title)} target="_blank" rel="noreferrer">Open WhatsApp with a message</a>
             </div>
           )}
-          <div className="sol-print" ref={printable} aria-hidden="true"><Sheet solution={open} /></div>
+          <div className="sol-print" ref={printable} aria-hidden="true"><Sheet solution={open} look={look} /></div>
         </div>
       )}
       <nav className="sol-nav" aria-label="Solution">

@@ -5,7 +5,11 @@ export type Block =
   | { id: string; type: 'equation'; lines: string[]; inline?: boolean }
   | { id: string; type: 'step'; text: string; lines: string[] }
   | { id: string; type: 'answer'; text: string; lines: string[] }
+  | { id: string; type: 'callout'; kind: CalloutKind; text: string }
   | { id: string; type: 'image'; src: string; caption: string }
+
+export const CALLOUT_KINDS = { note: 'Note', tip: 'Tip', warning: 'Watch out', key: 'Key idea' } as const
+export type CalloutKind = keyof typeof CALLOUT_KINDS
 
 export type BlockType = Block['type']
 
@@ -25,6 +29,7 @@ export function newBlock(type: BlockType, src = ''): Block {
     case 'text': return { id, type, text: '' }
     case 'equation': return { id, type, lines: [''] }
     case 'step': return { id, type, text: '', lines: [''] }
+    case 'callout': return { id, type, kind: 'note', text: '' }
     case 'answer': return { id, type, text: '', lines: [''] }
     case 'image': return { id, type, src, caption: '' }
   }

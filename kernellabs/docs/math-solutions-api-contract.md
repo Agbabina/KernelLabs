@@ -21,8 +21,11 @@ type Block =
   | { id: string; type: 'equation'; lines: string[]; inline?: boolean }
   | { id: string; type: 'step'; text: string; lines: string[] }
   | { id: string; type: 'answer'; text: string; lines: string[] }
+  | { id: string; type: 'callout'; kind: 'note' | 'tip' | 'warning' | 'key'; text: string }
   | { id: string; type: 'image'; src: string; caption: string }   // src: data:image/jpeg;base64,...
 ```
+
+Text fields may hold inline maths as `⟦latex⟧`, `**bold**` and `==highlight==`.
 
 `lines` holds MathLive's LaTeX (`latex-expanded`), one string per line of working. Store it exactly as
 sent; empty boxes (`\placeholder{}`) are valid. Step numbers are not stored; they follow block order.
