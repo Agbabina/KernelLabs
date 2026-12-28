@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig } from 'lucide-react'
+import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig, Target, Waypoints } from 'lucide-react'
 import { Editor } from './editor/Editor'
 import { PagesContext, type PagesApi, type TaskAddResult } from './editor/pages'
 import { openStore } from './storage'
@@ -22,6 +22,7 @@ import { fadeUp, staggerIn } from './ui/motion'
 import { FONTS, isEditorFont, type EditorFont } from './preferences'
 import { HistoryView } from './ui/HistoryView'
 import { ExportNote } from './export/ExportNote'
+import { GoalsView } from './goals/GoalsView'
 import './features.css'
 import { PageTree } from './ui/PageTree'
 import { Palette } from './ui/Palette'
@@ -37,6 +38,7 @@ import { upsertPipelineResult } from './pipelines/results'
 import { newNoteContent, noteTitleFor, noteToText } from './pipelines/notes'
 
 const SolutionsView = lazy(() => import('./solutions/SolutionsView'))
+const GraphView = lazy(() => import('./graph/GraphView').then((module) => ({ default: module.GraphView })))
 
 const BASE_PROPERTIES: DatabaseProperty[] = [
   { key: 'area', name: 'Area', type: 'area' },
@@ -134,7 +136,7 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
+  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books' | 'goals' | 'graph'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
   const [studyTab, setStudyTab] = useState<'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams'>('Flashcards')
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
@@ -741,6 +743,8 @@ export default function App() {
           <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => setView('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
           <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}><Check size={16} /><span>Task database</span></button>
           <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => setView('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
+          <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => setView('goals')}><Target size={16} /><span>Goals</span></button>
+          <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => setView('graph')}><Waypoints size={16} /><span>Graph</span></button>
           <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => setView('git')}><GitBranch size={16} /><span>Source control</span></button>
           <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => setView('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
           <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
@@ -808,6 +812,12 @@ export default function App() {
           </section>
         ) : view === 'calendar' ? (
           <section className="calendar-workspace"><header className="workspace-heading"><div><p className="workspace-kicker">PLAN YOUR WORK</p><h1>Calendar</h1><p>Drag tasks onto a date, or choose a day in the task table.</p></div></header><CalendarView rows={taskRows} onUpdate={update} /></section>
+        ) : view === 'goals' ? (
+          <GoalsView tasks={taskRows} onUpdate={update} onAdd={quickAddTask} />
+        ) : view === 'graph' ? (
+          <Suspense fallback={<p>Loading…</p>}>
+            <GraphView notes={notes} onOpen={(id) => { setActiveId(id); setView('notes') }} />
+          </Suspense>
         ) : view === 'git' ? (
           <HistoryView
             notes={notes}

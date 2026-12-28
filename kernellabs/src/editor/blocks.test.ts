@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { textToBlocks } from './aiText'
 import { BlockSelection, moveBlocks, selectBlocks } from './blocks'
 import { findTags } from './tags'
@@ -9,8 +9,14 @@ import { ToggleHeading } from './ToggleHeading'
 
 const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 const h = (text: string, collapsed = false) => ({ type: 'heading', attrs: { level: 2, collapsed }, content: [{ type: 'text', text }] })
-const make = (...content: object[]) =>
-  new Editor({ extensions: [StarterKit.configure({ heading: false, trailingNode: false }), ToggleHeading, BlockSelection], content: { type: 'doc', content } })
+// Every editor is closed after its test, so none of its timers fire once the page is gone.
+const editors: Editor[] = []
+afterEach(() => editors.splice(0).forEach((editor) => editor.destroy()))
+const make = (...content: object[]) => {
+  const editor = new Editor({ extensions: [StarterKit.configure({ heading: false, trailingNode: false }), ToggleHeading, BlockSelection], content: { type: 'doc', content } })
+  editors.push(editor)
+  return editor
+}
 const texts = (editor: Editor) => editor.state.doc.content.content.map((node) => node.textContent)
 
 test('moves several blocks together', () => {

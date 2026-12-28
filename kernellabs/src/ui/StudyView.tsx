@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { renderMarkdown } from '../pipelines/Markdown'
 import { dueCards } from '../study/review'
 import { LIBRARY_CHANGED, loadLibrary, rateCard, saveLibrary, type Library, type SavedCard, type SavedExam, type SavedQuiz } from '../study/store'
-import { clock } from '../study/cbt'
+import { clock, gradeOf, percentOf } from '../study/cbt'
+import { QuestionWriter } from '../study/QuestionWriter'
 import { useCountdown } from '../study/useCountdown'
 import type { Note } from '../storage/types'
 import { CbtTest } from './CbtTest'
@@ -23,6 +24,9 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
   useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
   const [library, setLibrary] = useState(loadLibrary)
   const [test, setTest] = useState<string | null>(null)
+  // The id being written: '' for a new one, null when the writer is closed.
+  const [writing, setWriting] = useState<string | null>(null)
+  useEffect(() => setWriting(null), [tab])
   const change = (next: Library) => { saveLibrary(next); setLibrary(next) }
   useEffect(() => {
     const reload = () => setLibrary(loadLibrary())
@@ -56,6 +60,13 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
       <nav className="plan-tabs" aria-label="Study view">
         {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name} <span className="study-count">{counts[name]}</span></button>)}
       </nav>
+      {(tab === 'Quizzes' || tab === 'CBTs' || tab === 'Exams') && (writing === null
+        ? <div className="plan-toolbar"><button type="button" className="primary" onClick={() => setWriting('')}>+ Write your own</button></div>
+        : tab === 'Exams'
+          ? <QuestionWriter key={writing} kind="exam" start={library.exams.find((item) => item.id === writing)} onCancel={() => setWriting(null)}
+              onSave={(exam) => { change({ ...library, exams: upsert(library.exams, exam) }); setWriting(null) }} />
+          : <QuestionWriter key={writing} kind="quiz" start={(tab === 'CBTs' ? library.cbts ?? [] : library.quizzes).find((item) => item.id === writing)} onCancel={() => setWriting(null)}
+              onSave={(quiz) => { change(tab === 'CBTs' ? { ...library, cbts: upsert(library.cbts ?? [], quiz) } : { ...library, quizzes: upsert(library.quizzes, quiz) }); setWriting(null) }} />)}
       {tab === 'Flashcards' && (library.cards.length
         ? <Flashcards library={library} onChange={change} />
         : empty('No flashcards yet. Run a Flashcards card to make some.'))}
@@ -64,17 +75,39 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
           <div key={quiz.id} className="study-item">
             <QuizRunner quiz={quiz} onScore={(score) => saveScore(quiz.id, score)} />
             <button type="button" className="primary" onClick={() => setTest(quiz.id)}>CBT mode</button>
+            <ItemActions onEdit={() => setWriting(quiz.id)} onDelete={() => change({ ...library, quizzes: library.quizzes.filter((item) => item.id !== quiz.id) })} />
           </div>
         ))
         : empty('No quizzes yet. Run a Quiz card to make one.'))}
       {tab === 'CBTs' && ((library.cbts ?? []).length
-        ? (library.cbts ?? []).map((quiz) => <QuizRunner key={quiz.id} quiz={quiz} cbt onScore={(score) => change({ ...library, cbts: (library.cbts ?? []).map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />)
+        ? (library.cbts ?? []).map((quiz) => <div key={quiz.id} className="study-item">
+          <QuizRunner quiz={quiz} cbt onScore={(score) => change({ ...library, cbts: (library.cbts ?? []).map((item) => item.id === quiz.id ? { ...item, best: Math.max(score, item.best ?? 0) } : item) })} />
+          <ItemActions onEdit={() => setWriting(quiz.id)} onDelete={() => change({ ...library, cbts: (library.cbts ?? []).filter((item) => item.id !== quiz.id) })} />
+        </div>)
         : empty('No CBTs yet. Run a Timed CBT Exam card to create one.'))}
       {tab === 'Exams' && (library.exams.length
-        ? library.exams.map((exam) => <ExamPaper key={exam.id} exam={exam} />)
+        ? library.exams.map((exam) => <div key={exam.id} className="study-item">
+          <ExamPaper exam={exam} />
+          <ItemActions onEdit={() => setWriting(exam.id)} onDelete={() => change({ ...library, exams: library.exams.filter((item) => item.id !== exam.id) })} />
+        </div>)
         : empty('No exams yet. Run a Practice Exam card to make one.'))}
       {testing && <CbtTest quiz={testing} onScore={(score) => saveScore(testing.id, score)} onClose={() => setTest(null)} />}
       {tab === 'To-dos' && <Todos todos={todos} onUpdate={onUpdate} onAddTodo={onAddTodo} onOpenTasks={onOpenTasks} />}
+    </div>
+  )
+}
+
+const upsert = <T extends { id: string }>(list: T[], item: T) =>
+  list.some((old) => old.id === item.id) ? list.map((old) => old.id === item.id ? item : old) : [item, ...list]
+
+function ItemActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+  const [sure, setSure] = useState(false)
+  return (
+    <div className="plan-toolbar item-actions">
+      <button type="button" onClick={onEdit}>Edit</button>
+      {sure
+        ? <><span>Delete it?</span><button type="button" onClick={onDelete}>Yes</button><button type="button" onClick={() => setSure(false)}>No</button></>
+        : <button type="button" onClick={() => setSure(true)}>Delete</button>}
     </div>
   )
 }
@@ -182,7 +215,7 @@ function QuizRunner({ quiz, onScore, cbt = false }: { quiz: SavedQuiz; onScore: 
       ))}
       <div className="plan-toolbar">
         {checked
-          ? <><strong>{score} / {quiz.questions.length}</strong><button type="button" onClick={() => { setAnswers({}); setChecked(false) }}>Try again</button></>
+          ? <><strong>{score} / {quiz.questions.length} · {percentOf(score, quiz.questions.length)}% · {gradeOf(percentOf(score, quiz.questions.length))}</strong><button type="button" onClick={() => { setAnswers({}); setChecked(false); setStarted(false) }}>Try again</button></>
           : <button type="button" disabled={!started} onClick={() => { setChecked(true); onScore(score) }}>Submit and grade</button>}
       </div>
     </details>
@@ -220,7 +253,7 @@ function ExamPaper({ exam }: { exam: SavedExam }) {
       ))}
       <div className="plan-toolbar">
         <button type="button" disabled={endsAt !== null} onClick={() => setMarking(!marking)}>{marking ? 'Hide' : 'Show'} marking scheme</button>
-        {marking && <strong>Score: {scored} / {total}</strong>}
+        {marking && <strong>Score: {scored} / {total} · {percentOf(scored, total)}% · {gradeOf(percentOf(scored, total))}</strong>}
       </div>
     </details>
   )

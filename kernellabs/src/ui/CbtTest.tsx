@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { renderMarkdown } from '../pipelines/Markdown'
-import { clock, scoreQuiz } from '../study/cbt'
+import { clock, gradeOf, percentOf, scoreQuiz } from '../study/cbt'
 import type { SavedQuiz } from '../study/store'
 import { useCountdown } from '../study/useCountdown'
 
@@ -53,7 +53,7 @@ export function CbtTest({ quiz, onScore, onClose }: Props) {
         </div>
       ) : done ? (
         <div className="cbt-body">
-          <h2>{scoreQuiz(quiz, answers)} / {total} ({Math.round(scoreQuiz(quiz, answers) / total * 100)}%)</h2>
+          <h2>{scoreQuiz(quiz, answers)} / {total} · {percentOf(scoreQuiz(quiz, answers), total)}% · {gradeOf(percentOf(scoreQuiz(quiz, answers), total))}</h2>
           <button type="button" className="primary" onClick={() => { setEndsAt(null); setDone(false) }}>Try again</button>
           {quiz.questions.map((q, i) => (
             <section key={i} className="study-card">
