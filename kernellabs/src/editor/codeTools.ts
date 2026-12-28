@@ -96,3 +96,16 @@ export function findDelimiterIssues(source: string, language: string): CodeIssue
   }
   return issues
 }
+
+
+/** Guess a useful editor mode when a code block is left on "auto". */
+export function detectCodeLanguage(source: string): string {
+  const text = source.trim()
+  if (!text) return 'javascript'
+  if (/^\s*(from\s+\w+\s+import|import\s+\w+|def\s+\w+\s*\(|class\s+\w+\s*[:(]|print\s*\()/m.test(text) || /\bself\s*\./.test(text)) return 'python'
+  if (/#include\s*[<"]|std::|\b(cout|cin)\s*<</.test(text)) return 'cpp'
+  if (/\b(public|private|protected)\s+static\s+void\s+main\s*\(/.test(text) || /System\.out\.println/.test(text)) return 'java'
+  if (/\b(using\s+System;|namespace\s+\w+|Console\.WriteLine|public\s+class\s+\w+\s*\{)/.test(text)) return 'csharp'
+  if (/\b(interface|type)\s+\w+\s*(=|\{)|:\s*(string|number|boolean)(\[\])?\b/.test(text)) return 'typescript'
+  return 'javascript'
+}

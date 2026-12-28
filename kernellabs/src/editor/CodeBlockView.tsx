@@ -2,7 +2,7 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, t
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { python } from '@codemirror/lang-python'
-import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
@@ -12,7 +12,7 @@ import { tags } from '@lezer/highlight'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { TextSelection } from '@tiptap/pm/state'
 import { useEffect, useRef } from 'react'
-import { codeCompletions, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
+import { codeCompletions, detectCodeLanguage, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
 
 const codeTheme = EditorView.theme({
   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
@@ -32,16 +32,21 @@ const codeHighlight = HighlightStyle.define([
   { tag: tags.typeName, color: 'var(--code-type)' },
 ])
 
-function languageSupport(language: string): Extension {
-  switch (language) {
-    case 'javascript': return javascript()
-    case 'typescript': return javascript({ typescript: true })
-    case 'python': return python()
-    case 'java': return StreamLanguage.define(java)
-    case 'cpp': return StreamLanguage.define(cpp)
-    case 'csharp': return StreamLanguage.define(csharp)
-    default: return []
-  }
+function languageSupport(language: string, source = ''): Extension {
+  const selected = language || detectCodeLanguage(source)
+  const parser: Extension = (() => {
+    switch (selected) {
+      case 'javascript': return javascript()
+      case 'typescript': return javascript({ typescript: true })
+      case 'python': return python()
+      case 'java': return StreamLanguage.define(java)
+      case 'cpp': return StreamLanguage.define(cpp)
+      case 'csharp': return StreamLanguage.define(csharp)
+      default: return javascript()
+    }
+  })()
+  const spaces = selected === 'python' ? 4 : 2
+  return [parser, indentUnit.of(' '.repeat(spaces))]
 }
 
 function completionSource(context: CompletionContext, language: string) {
@@ -88,7 +93,7 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
   const language = useRef(normalizeCodeLanguage(node.attrs.language))
   const languageSlot = useRef(new Compartment())
   const code: string = node.textContent
-  language.current = normalizeCodeLanguage(node.attrs.language)
+  language.current = normalizeCodeLanguage(node.attrs.language) || detectCodeLanguage(code)
   const languages: string[] = extension.options.lowlight.listLanguages()
 
   useEffect(() => {
@@ -106,7 +111,7 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
           bracketMatching(),
           closeBrackets(),
           syntaxHighlighting(codeHighlight, { fallback: true }),
-          languageSlot.current.of(languageSupport(language.current)),
+          languageSlot.current.of(languageSupport(language.current, code)),
           autocompletion({ override: [(context) => completionSource(context, language.current)] }),
           linter((currentView) => diagnostics(currentView, language.current), { delay: 250 }),
           lintGutter(),
@@ -180,9 +185,9 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
 
   useEffect(() => {
     view.current?.dispatch({
-      effects: languageSlot.current.reconfigure(languageSupport(language.current)),
+      effects: languageSlot.current.reconfigure(languageSupport(language.current, code)),
     })
-  }, [node.attrs.language])
+  }, [node.attrs.language, code])
 
   return (
     <NodeViewWrapper className="code-block">
@@ -193,11 +198,13 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
         onChange={(event) => updateAttributes({ language: event.target.value || null })}
       >
         <option value="">auto</option>
-        {[...languages].sort().map((item) => (
-          <option key={item} value={item}>
-            {item === 'cpp' ? 'C++' : item === 'csharp' ? 'C#' : item}
-          </option>
-        ))}
+        {['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp']
+          .filter((item) => languages.includes(item))
+          .map((item) => (
+            <option key={item} value={item}>
+              {item === 'cpp' ? 'C++' : item === 'csharp' ? 'C#' : item}
+            </option>
+          ))}
       </select>
       <div ref={host} className="code-editor" />
     </NodeViewWrapper>

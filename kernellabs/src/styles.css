@@ -649,6 +649,18 @@ main { overflow: auto; scroll-behavior: smooth; }
   background: var(--bg);
   font-size: 12px;
 }
+.callout-math {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.callout-math:hover { color: var(--text); background: var(--hover); }
+
 .callout-content { display: block; margin-top: 6px; }
 .callout-content > :last-child { margin-bottom: 0; }
 .problem-block { margin: 1.25em 0; }

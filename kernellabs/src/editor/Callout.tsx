@@ -68,7 +68,7 @@ export function serializeCalloutMarkdown(callout: CalloutMarkdown): string {
   return callout.trailingNewline ? `${markdown}${callout.lineEnding ?? '\n'}` : markdown
 }
 
-export function CalloutView({ node, updateAttributes }: NodeViewProps) {
+export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const type = normalizeCalloutType(node.attrs.type)
   const meta = CALLOUTS[type]
   const Icon = meta.Icon
@@ -94,6 +94,23 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
           </button>
         )}
         <Icon size={16} className="callout-icon" aria-hidden="true" />
+        <button
+          type="button"
+          className="callout-math"
+          title="Insert equation into this callout"
+          aria-label="Insert equation into this callout"
+          onClick={() => {
+            const position = getPos()
+            if (typeof position !== 'number') return
+            const end = position + node.nodeSize - 1
+            editor.chain().focus().insertContentAt(end, {
+              type: 'blockMath',
+              attrs: { latex: '\\placeholder' },
+            }).run()
+          }}
+        >
+          + Equation
+        </button>
         <input
           className="callout-title"
           value={node.attrs.title ?? ''}
