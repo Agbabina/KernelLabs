@@ -16,7 +16,7 @@ const KEYWORDS: Record<string, string[]> = {
 }
 
 export function normalizeCodeLanguage(language: string | null | undefined): string {
-  const normalized = language?.toLowerCase() ?? ''
+  const normalized = language?.toLowerCase().replace(/^\./, '') ?? ''
   if (normalized === 'js' || normalized === 'jsx') return 'javascript'
   if (normalized === 'ts' || normalized === 'tsx') return 'typescript'
   if (normalized === 'py') return 'python'
