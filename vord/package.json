@@ -20,6 +20,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "@fontsource/caveat": "^6.0.1",
