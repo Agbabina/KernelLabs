@@ -19,7 +19,7 @@ describe('practice problems', () => {
   test('LaTeX survives the string literals: no lost backslashes, no control characters', () => {
     const texts = PRACTICE.flatMap((problem) => [problem.statement, problem.story ?? '', ...problem.hints, ...problem.solution, problem.answer, ...problem.checks ?? []])
     for (const text of texts) {
-      // \\d, \\t, \\f, \\v in a plain string would silently become d, a tab, a form feed or a vertical tab.
+      // \d, \t, \f, \v in a plain string would silently become d, a tab, a form feed or a vertical tab.
       expect(text, text).not.toMatch(/[\x00-\x08\x0b\x0c\x0e-\x1f]/)
       expect(text, text).not.toMatch(/(?<!\\)\b(?:dfrac|frac|times|varepsilon|sqrt|text|lim|blacksquare)\b/)
     }
