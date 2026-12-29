@@ -14,6 +14,8 @@
   --code-string: light-dark(#26733d, #98c379);
   --code-number: light-dark(#986801, #d19a66);
   --code-type: light-dark(#2f6fd0, #95bfa9);
+  --code-name: light-dark(#b3343f, #e06c75);
+  --code-meta: light-dark(#5a6472, #abb2bf);
 
   /* Design tokens: one radius scale, one control height, two shadow levels. */
   --radius-1: 6px;
@@ -613,27 +615,14 @@ main { overflow: auto; scroll-behavior: smooth; }
 /* Callouts and problem blocks */
 .tiptap .callout {
   margin: 1em 0;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--callout-color) 35%, var(--line));
-  border-left: 3px solid var(--callout-color);
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--callout-color) 28%, var(--line));
+  border-left: 4px solid var(--callout-color);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--callout-color) 7%, var(--bg));
+  background: color-mix(in srgb, var(--callout-color) 9%, var(--bg));
 }
-.callout-header { display: flex; align-items: center; gap: 7px; }
-.callout-icon { flex: none; color: var(--callout-color); vertical-align: -3px; }
-.callout-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.callout-toggle:hover { color: var(--text); background: var(--hover); }
-.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.callout-header { display: flex; align-items: center; gap: 8px; }
+.callout-icon { flex: none; color: var(--callout-color); }
 .callout-title {
   min-width: 0;
   flex: 1;
@@ -641,17 +630,35 @@ main { overflow: auto; scroll-behavior: smooth; }
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
+  color: color-mix(in srgb, var(--callout-color) 65%, var(--text));
   font-weight: 650;
 }
+.callout-title::placeholder { color: inherit; }
 .callout-title:hover, .callout-title:focus { border-color: var(--line); outline: none; }
+.callout-actions { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--t-fast) ease; }
+.callout:hover .callout-actions, .callout-actions:focus-within { opacity: 1; }
+@media (hover: none) { .callout-actions { opacity: 1; } }
 .callout-select {
   max-width: 125px;
-  padding: 3px 6px;
+  padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--bg);
   font-size: 12px;
 }
+.callout-button {
+  display: inline-flex;
+  padding: 4px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.callout-button:hover { color: var(--text); background: var(--hover); }
+.callout-toggle svg { transition: transform var(--t-fast) ease; }
+.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+
 .callout-content { display: block; margin-top: 6px; }
 .callout-content > :last-child { margin-bottom: 0; }
 .problem-block { margin: 1.25em 0; }

@@ -4,6 +4,7 @@ export const PDF_LOOKS = [
   { key: 'sketch', name: 'Sketch', accent: '#1e1e1e', second: '#c2560a', paper: '#fffbf0', font: "'Excalifont', cursive" },
   { key: 'book', name: 'Book', accent: '#1f4e3d', second: '#8a3b12', paper: '#fbfaf6', font: "Georgia, 'Times New Roman', serif" },
   { key: 'code', name: 'Code', accent: '#0f766e', second: '#1769d1', paper: '#f3faf9', font: "'JetBrains Mono', monospace" },
+  { key: 'custom', name: 'My font', accent: '#1f4e3d', second: '#8a3b12', paper: '#ffffff', font: "'VordCustom', Georgia, serif" },
 ] as const
 
 export type PdfLook = (typeof PDF_LOOKS)[number]

@@ -44,7 +44,19 @@ export async function makePdf(sheet: HTMLElement, look: PdfLook): Promise<Blob> 
   paper()
   let y = top
 
+  // With chapters, a contents list follows the cover and each chapter starts a page.
+  const chapters = blocks.filter((block) => block.dataset.pdfChapter)
+  const perPage = 24
+  const found: number[] = []
+
   for (const [index, block] of blocks.entries()) {
+    if (index === 1 && chapters.length) {
+      for (let i = 0; i < Math.ceil(chapters.length / perPage); i++) newPage()
+    }
+    if (block.dataset.pdfChapter) {
+      newPage()
+      found.push(pdf.getNumberOfPages())
+    }
     const canvas = await toCanvas(block, { pixelRatio: 2, fontEmbedCSS })
     if (!canvas.width || !canvas.height) continue
     const height = block.offsetHeight * scale
@@ -66,6 +78,26 @@ export async function makePdf(sheet: HTMLElement, look: PdfLook): Promise<Blob> 
       y += take / pixelsPerPoint
       done += take
     }
+  }
+
+  const rowHeight = (bottom - top) / perPage
+  for (const [index, chapter] of chapters.entries()) {
+    const row = document.createElement('div')
+    row.style.cssText = 'display:flex;justify-content:space-between;gap:16px;padding:4px 0;white-space:nowrap;overflow:hidden'
+    const name = document.createElement('span')
+    name.style.cssText = 'overflow:hidden;text-overflow:ellipsis'
+    name.textContent = `${index + 1}. ${chapter.textContent}`
+    const number = document.createElement('span')
+    number.textContent = String(found[index])
+    row.append(name, number)
+    sheet.append(row)
+    const canvas = await toCanvas(row, { pixelRatio: 2, fontEmbedCSS })
+    const height = Math.min(rowHeight, row.offsetHeight * scale)
+    row.remove()
+    const y = top + (index % perPage) * rowHeight
+    pdf.setPage(2 + Math.floor(index / perPage))
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, y, width, height, undefined, 'FAST')
+    pdf.link(margin, y, width, height, { pageNumber: found[index] })
   }
 
   const pages = pdf.getNumberOfPages()

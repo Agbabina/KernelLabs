@@ -33,6 +33,7 @@ class ExcalidrawView {
   private preview: HTMLImageElement
   private saveTimer: number | undefined
   private editing = false
+  private pending: string | null = null
 
   constructor(private props: NodeViewRendererProps) {
     this.dom = document.createElement('div')
@@ -94,8 +95,9 @@ class ExcalidrawView {
       initialData: { elements: readScene(node.attrs.scene) as never },
       onChange: (elements: readonly unknown[]) => {
         window.clearTimeout(this.saveTimer)
+        this.pending = JSON.stringify(elements)
         this.saveTimer = window.setTimeout(() => {
-          this.updateNodeAttributes({ scene: JSON.stringify(elements) })
+          this.flush()
         }, SAVE_DEBOUNCE)
       },
     }))
@@ -107,12 +109,20 @@ class ExcalidrawView {
     if (!this.editing) return
     this.editing = false
     window.clearTimeout(this.saveTimer)
+    this.flush()
     this.reactRoot?.unmount()
     this.reactRoot = null
     this.dom.querySelector('.excalidraw-bar')?.remove()
     this.body.classList.remove('editing')
     this.body.replaceChildren(this.preview)
     void this.refreshPreview()
+  }
+
+  private flush() {
+    if (this.pending === null) return
+    const scene = this.pending
+    this.pending = null
+    if (scene !== this.props.node.attrs.scene) this.updateNodeAttributes({ scene })
   }
 
   /** Render the current scene as a static SVG image. */

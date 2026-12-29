@@ -1,14 +1,32 @@
-import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core'
-import { BookOpen, ChevronDown, CircleHelp, Info, Lightbulb, TriangleAlert } from 'lucide-react'
+import { Node, mergeAttributes, InputRule } from '@tiptap/core'
+import { BookOpen, Bug, ChevronDown, CircleCheck, CircleHelp, ClipboardList, Info, Lightbulb, ListTodo, OctagonAlert, Quote, Sigma, Star, TriangleAlert, X } from 'lucide-react'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 
 export const CALLOUTS = {
-  note: { Icon: Info, label: 'Note', color: '#3b9eff' },
-  tip: { Icon: Lightbulb, label: 'Tip', color: '#2fbf9f' },
-  warning: { Icon: TriangleAlert, label: 'Warning', color: '#e6a23c' },
-  example: { Icon: BookOpen, label: 'Example', color: '#2fbf9f' },
-  question: { Icon: CircleHelp, label: 'Question', color: '#4cc9f0' },
+  note: { Icon: Info, label: 'Note', color: '#3b82f6' },
+  abstract: { Icon: ClipboardList, label: 'Summary', color: '#06b6d4' },
+  tip: { Icon: Lightbulb, label: 'Tip', color: '#14b8a6' },
+  important: { Icon: Star, label: 'Important', color: '#8b5cf6' },
+  success: { Icon: CircleCheck, label: 'Success', color: '#22c55e' },
+  question: { Icon: CircleHelp, label: 'Question', color: '#eab308' },
+  warning: { Icon: TriangleAlert, label: 'Warning', color: '#f59e0b' },
+  danger: { Icon: OctagonAlert, label: 'Danger', color: '#ef4444' },
+  bug: { Icon: Bug, label: 'Bug', color: '#ec4899' },
+  example: { Icon: BookOpen, label: 'Example', color: '#6366f1' },
+  todo: { Icon: ListTodo, label: 'To do', color: '#0ea5e9' },
+  quote: { Icon: Quote, label: 'Quote', color: '#8b8b8b' },
 } as const
+
+const ALIASES: Record<string, keyof typeof CALLOUTS> = {
+  info: 'note', summary: 'abstract', tldr: 'abstract', hint: 'tip', check: 'success', done: 'success',
+  help: 'question', faq: 'question', caution: 'warning', attention: 'warning', error: 'danger',
+  failure: 'danger', fail: 'danger', cite: 'quote',
+}
+
+function findCalloutType(type: string): keyof typeof CALLOUTS | null {
+  const name = type.toLowerCase()
+  return Object.hasOwn(CALLOUTS, name) ? name as keyof typeof CALLOUTS : ALIASES[name] ?? null
+}
 
 export type CalloutType = keyof typeof CALLOUTS
 
@@ -26,9 +44,7 @@ export interface CalloutMarkdown extends CalloutHeader {
 }
 
 export function normalizeCalloutType(type: unknown): CalloutType {
-  return typeof type === 'string' && Object.hasOwn(CALLOUTS, type.toLowerCase())
-    ? type.toLowerCase() as CalloutType
-    : 'note'
+  return (typeof type === 'string' && findCalloutType(type)) || 'note'
 }
 
 export function parseCalloutHeader(line: string): CalloutHeader | null {
@@ -68,7 +84,7 @@ export function serializeCalloutMarkdown(callout: CalloutMarkdown): string {
   return callout.trailingNewline ? `${markdown}${callout.lineEnding ?? '\n'}` : markdown
 }
 
-export function CalloutView({ node, updateAttributes }: NodeViewProps) {
+export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const type = normalizeCalloutType(node.attrs.type)
   const meta = CALLOUTS[type]
   const Icon = meta.Icon
@@ -82,36 +98,73 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
       style={{ '--callout-color': meta.color } as React.CSSProperties}
     >
       <div className="callout-header" contentEditable={false}>
-        {collapsible && (
-          <button
-            type="button"
-            className="callout-toggle"
-            aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
-            aria-expanded={open}
-            onClick={() => updateAttributes({ open: !open })}
-          >
-            <ChevronDown size={16} aria-hidden="true" />
-          </button>
-        )}
-        <Icon size={16} className="callout-icon" aria-hidden="true" />
+        <Icon size={18} className="callout-icon" aria-hidden="true" />
         <input
           className="callout-title"
+          aria-label="Callout title"
           value={node.attrs.title ?? ''}
           placeholder={meta.label}
           onChange={(e) => updateAttributes({ title: e.target.value })}
+          onKeyDown={(e) => {
+            const position = getPos()
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing || typeof position !== 'number') return
+            e.preventDefault()
+            if (!open) updateAttributes({ open: true })
+            editor.chain().focus(position + 2).run()
+          }}
         />
-        <select
-          className="callout-select"
-          aria-label="Callout type"
-          value={type}
-          onChange={(e) => updateAttributes({ type: e.target.value })}
+        <div className="callout-actions">
+          <select
+            className="callout-select"
+            aria-label="Callout type"
+            value={type}
+            onChange={(e) => updateAttributes({ type: e.target.value })}
+          >
+            {Object.entries(CALLOUTS).map(([key, val]) => (
+              <option key={key} value={key}>{val.label}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="callout-button"
+            title="Insert equation into this callout"
+            aria-label="Insert equation into this callout"
+            onClick={() => {
+              const position = getPos()
+              if (typeof position !== 'number') return
+              if (!open) updateAttributes({ open: true })
+              editor.chain().focus().insertContentAt(position + node.nodeSize - 1, {
+                type: 'blockMath',
+                attrs: { latex: '\\placeholder' },
+              }).run()
+            }}
+          >
+            <Sigma size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="callout-button"
+            title="Remove callout, keep text"
+            aria-label="Remove callout, keep text"
+            onClick={() => {
+              const position = getPos()
+              if (typeof position !== 'number') return
+              const current = editor.state.doc.nodeAt(position)
+              if (current) editor.view.dispatch(editor.state.tr.replaceWith(position, position + current.nodeSize, current.content))
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="callout-button callout-toggle"
+          aria-label={`${open || !collapsible ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
+          aria-expanded={open || !collapsible}
+          onClick={() => updateAttributes({ collapsible: true, open: collapsible ? !open : false })}
         >
-          {Object.entries(CALLOUTS).map(([key, val]) => (
-            <option key={key} value={key}>
-              {val.label}
-            </option>
-          ))}
-        </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
       </div>
       <NodeViewContent className="callout-content" hidden={collapsible && !open} />
     </NodeViewWrapper>
@@ -184,16 +237,27 @@ export const Callout = Node.create({
   },
 
   addInputRules() {
+    const calloutType = this.type
+    // Typing "> " already makes a blockquote, so "[!type] " must work inside one.
     return [
-      wrappingInputRule({
-        find: /^>\s*\[!(note|tip|warning|example|question)\]([+-])?\s*(.*)\s$/i,
-        type: this.type,
-        getAttributes: (match) => ({
-          type: normalizeCalloutType(match[1]),
-          collapsible: match[2] !== undefined,
-          open: match[2] !== '-',
-          title: match[3],
-        }),
+      new InputRule({
+        find: /^(?:>\s*)?\[!(\w+)\]([+-])?\s$/,
+        handler: ({ state, range, match }) => {
+          const type = findCalloutType(match[1])
+          if (!type) return null
+          const attrs = { type, collapsible: match[2] !== undefined, open: match[2] !== '-' }
+          const $from = state.doc.resolve(range.from)
+          const quoted = $from.depth > 1 && $from.node(-1).type.name === 'blockquote'
+          const quotePosition = quoted ? $from.before(-1) : 0
+          const { tr } = state
+          tr.delete(range.from, range.to)
+          if (quoted) tr.setNodeMarkup(quotePosition, calloutType, attrs)
+          else {
+            const block = tr.doc.resolve(range.from).blockRange()
+            if (!block) return null
+            tr.wrap(block, [{ type: calloutType, attrs }])
+          }
+        },
       }),
     ]
   },

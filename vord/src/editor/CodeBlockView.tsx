@@ -1,17 +1,15 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { javascript } from '@codemirror/lang-javascript'
-import { python } from '@codemirror/lang-python'
-import { HighlightStyle, StreamLanguage, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
-import { cpp, csharp, java } from '@codemirror/legacy-modes/mode/clike'
 import { tags } from '@lezer/highlight'
 import type { NodeViewRendererProps } from '@tiptap/core'
 import type { Node as ProsemirrorNode } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
-import { codeCompletions, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
+import { codeCompletions, detectCodeLanguage, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
+import { findLanguage, LANGUAGE_OPTIONS } from './languages'
 
 const codeTheme = EditorView.theme({
   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
@@ -23,25 +21,21 @@ const codeTheme = EditorView.theme({
 })
 
 const codeHighlight = HighlightStyle.define([
-  { tag: tags.keyword, color: 'var(--code-keyword)' },
-  { tag: tags.string, color: 'var(--code-string)' },
-  { tag: tags.number, color: 'var(--code-number)' },
+  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier], color: 'var(--code-keyword)' },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.attributeValue], color: 'var(--code-string)' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.attributeName], color: 'var(--code-number)' },
   { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
-  { tag: tags.function(tags.variableName), color: 'var(--accent)' },
-  { tag: tags.typeName, color: 'var(--code-type)' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.definition(tags.variableName), tags.labelName, tags.heading], color: 'var(--accent)' },
+  { tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.name)], color: 'var(--code-type)' },
+  { tag: [tags.tagName, tags.propertyName, tags.special(tags.variableName), tags.deleted], color: 'var(--code-name)' },
+  { tag: tags.inserted, color: 'var(--code-string)' },
+  { tag: [tags.meta, tags.operator], color: 'var(--code-meta)' },
+  { tag: tags.link, textDecoration: 'underline' },
+  { tag: tags.strong, fontWeight: 'bold' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
 ])
 
-function languageSupport(language: string): Extension {
-  switch (language) {
-    case 'javascript': return javascript()
-    case 'typescript': return javascript({ typescript: true })
-    case 'python': return python()
-    case 'java': return StreamLanguage.define(java)
-    case 'cpp': return StreamLanguage.define(cpp)
-    case 'csharp': return StreamLanguage.define(csharp)
-    default: return []
-  }
-}
+const LINTED = ['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp']
 
 function completionSource(context: CompletionContext, language: string) {
   const before = context.matchBefore(/[\w#]*/)
@@ -54,6 +48,7 @@ function completionSource(context: CompletionContext, language: string) {
 }
 
 function diagnostics(view: EditorView, language: string): Diagnostic[] {
+  if (!LINTED.includes(language)) return []
   const source = view.state.doc.toString()
   const found = findDelimiterIssues(source, language).map((issue) => ({
     ...issue,
@@ -111,16 +106,14 @@ class CodeMirrorBlockView {
     this.select.setAttribute('aria-label', 'Code language')
     this.select.setAttribute('contenteditable', 'false')
     const options: [string, string][] = [['', 'auto']]
-    for (const language of [...this.languages()].sort()) {
-      options.push([language, language === 'cpp' ? 'C++' : language === 'csharp' ? 'C#' : language])
-    }
+    for (const { id, label } of LANGUAGE_OPTIONS) options.push([id, label])
     for (const [value, label] of options) {
       const option = document.createElement('option')
       option.value = value
       option.textContent = label
       this.select.append(option)
     }
-    this.select.value = node.attrs.language ?? ''
+    this.select.value = normalizeCodeLanguage(node.attrs.language)
     this.select.addEventListener('change', () => {
       this.updateNodeAttributes({ language: this.select.value || null })
     })
@@ -138,8 +131,9 @@ class CodeMirrorBlockView {
           bracketMatching(),
           closeBrackets(),
           syntaxHighlighting(codeHighlight, { fallback: true }),
-          this.languageSlot.of(languageSupport(this.language)),
-          autocompletion({ override: [(context) => completionSource(context, this.language)] }),
+          this.languageSlot.of([]),
+          EditorState.languageData.of(() => [{ autocomplete: (context: CompletionContext) => completionSource(context, this.language) }]),
+          autocompletion(),
           linter((currentView) => diagnostics(currentView, this.language), { delay: 250 }),
           lintGutter(),
           codeTheme,
@@ -152,10 +146,41 @@ class CodeMirrorBlockView {
       }),
     })
 
+    this.applyLanguage()
     this.dom.append(this.select, this.host)
     // A handle for tests and debugging.
     ;(this.dom as HTMLDivElement & { cm?: EditorView }).cm = this.cm
     this.dom.addEventListener('mousedown', this.onMouseDown, true)
+
+    // A block that was just typed holds the cursor: carry on typing inside it.
+    const { editor, getPos } = props
+    const position = getPos()
+    const cursor = editor.state.selection.from
+    if (typeof position === 'number' && props.view.hasFocus() && cursor > position && cursor < position + node.nodeSize) {
+      requestAnimationFrame(() => this.cm.focus())
+    }
+  }
+
+  private loaded = ''
+
+  /** Load the chosen (or guessed) language only when it is first needed. */
+  private applyLanguage() {
+    this.language = normalizeCodeLanguage(this.props.node.attrs.language)
+      || detectCodeLanguage(this.cm?.state.doc.toString() ?? this.props.node.textContent)
+    const wanted = this.language
+    if (!this.cm || wanted === this.loaded) return
+    this.loaded = wanted
+    const apply = (support: Extension) => {
+      queueMicrotask(() => {
+        if (this.loaded === wanted) this.cm.dispatch({ effects: this.languageSlot.reconfigure(support) })
+      })
+    }
+    const description = findLanguage(wanted)
+    if (description?.support) apply(description.support)
+    else {
+      apply([])
+      void description?.load().then(apply, () => { this.loaded = '' })
+    }
   }
 
   /** Keep ProseMirror's own mousedown handler away, so the click gives CodeMirror the caret. */
@@ -265,11 +290,8 @@ class CodeMirrorBlockView {
       this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: text } })
     }
 
-    if (normalizeCodeLanguage(node.attrs.language) !== this.language) {
-      this.language = normalizeCodeLanguage(node.attrs.language)
-      this.cm.dispatch({ effects: this.languageSlot.reconfigure(languageSupport(this.language)) })
-      this.select.value = node.attrs.language ?? ''
-    }
+    this.applyLanguage()
+    this.select.value = normalizeCodeLanguage(node.attrs.language)
     return true
   }
 

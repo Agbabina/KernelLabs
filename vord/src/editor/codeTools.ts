@@ -20,7 +20,22 @@ export function normalizeCodeLanguage(language: string | null | undefined): stri
   if (normalized === 'py') return 'python'
   if (normalized === 'c' || normalized === 'c++' || normalized === 'cc' || normalized === 'h') return 'cpp'
   if (normalized === 'cs' || normalized === 'c#') return 'csharp'
+  if (['sh', 'bash', 'zsh'].includes(normalized)) return 'shell'
+  if (normalized === 'c' || normalized === 'c++') return 'cpp'
+  if (normalized === 'cs' || normalized === 'c#') return 'csharp'
   return normalized
+}
+
+/** A guess for blocks left on "auto"; empty means plain text. */
+export function detectCodeLanguage(source: string): string {
+  const text = source.trim()
+  if (/^(\$\s*)?git\s+[a-z]/m.test(text) || /^(diff --git |@@ -\d)/m.test(text)) return 'git'
+  if (/^(select\s[\s\S]*?\bfrom\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|(create|alter|drop)\s+(table|view|index)\b)/i.test(text)) return 'sql'
+  if (/^<(!doctype|html|div|body)\b/i.test(text)) return 'html'
+  if (/^\s*(def\s+\w+\(|from\s+\w+\s+import\b|print\()/m.test(text)) return 'python'
+  if (/#include\s*[<"]/.test(text)) return 'cpp'
+  if (/\b(const|let|function)\s+\w+|=>/.test(text)) return 'javascript'
+  return ''
 }
 
 export function codeCompletions(language: string): string[] {

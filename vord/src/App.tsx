@@ -713,6 +713,10 @@ export default function App() {
     : []
   const bookPages = bookChildren.filter((note) => !note.kind)
   const childBooks = bookChildren.filter((note) => note.kind === 'book')
+  // Every page in the book, including those inside its smaller books, in order.
+  const pagesUnder = (id: string): typeof notes => notes
+    .filter((note) => note.parentId === id && !note.deletedAt && note.kind !== 'database' && note.kind !== 'database-row')
+    .flatMap((note) => [...(note.kind ? [] : [note]), ...pagesUnder(note.id)])
 
   // A restrained entrance for the main pane whenever the workspace changes.
   // Choosing somewhere to go closes the drawer.
@@ -927,7 +931,7 @@ export default function App() {
               {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
               <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); setView('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
             </section>}
-            <ExportNote title={active.title} content={active.content} />
+            <ExportNote title={active.title} content={active.content} pages={active.kind === 'book' ? pagesUnder(active.id) : undefined} />
             <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
           </section>
         ) : null}
