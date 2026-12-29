@@ -122,7 +122,7 @@ export function findDelimiterIssues(source: string, language: string): CodeIssue
     issues.push({ from: quoteStart, to: source.length, message: 'Unclosed string literal' })
   }
   for (const opener of stack) {
-    issues.push({ from: opener.at, to: opener.at + 1, message: `Missing closing '${opener.value === '(' ? ')' : opener.value === '[' ? ']' : '}'}`'` })
+    issues.push({ from: opener.at, to: opener.at + 1, message: `Missing closing '${opener.value === '(' ? ')' : opener.value === '[' ? ']' : '}'}'` })
   }
   return issues
 }
