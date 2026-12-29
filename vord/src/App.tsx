@@ -2,6 +2,8 @@ import type { JSONContent } from '@tiptap/core'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig, Target, Waypoints } from 'lucide-react'
 import { Editor } from './editor/Editor'
+import { BrandMark, Landing } from './landing/Landing'
+import { practiceNote, type PracticeProblem } from './landing/problems'
 import { PagesContext, type PagesApi, type TaskAddResult } from './editor/pages'
 import { openStore } from './storage'
 import { linksTo } from './storage/links'
@@ -51,10 +53,10 @@ const TASK_PROPERTIES: DatabaseProperty[] = [
   { key: 'date', name: 'Due date', type: 'date' },
 ]
 
-const blank = (parentId: string | null = null, title = ''): Note => {
+const blank = (parentId: string | null = null, title = '', content?: JSONContent): Note => {
   const now = Date.now()
   const first = title ? { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: title }] } : { type: 'paragraph' }
-  return { id: crypto.randomUUID(), parentId, title: title || 'Untitled', content: { type: 'doc', content: [first] }, createdAt: now, updatedAt: now }
+  return { id: crypto.randomUUID(), parentId, title: title || 'Untitled', content: content ?? { type: 'doc', content: [first] }, createdAt: now, updatedAt: now }
 }
 
 const databasePage = (title: string, databaseType: 'tasks' | 'table' = 'table'): Note => {
@@ -81,6 +83,10 @@ const readEditorFont = (): EditorFont => {
   const value = localStorage.getItem('kernellabs.editorFont')
   return isEditorFont(value) ? value : 'sans'
 }
+
+const readHomeSeen = () => localStorage.getItem('kernellabs.homeSeen') === '1'
+
+type View = 'home' | 'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books' | 'goals' | 'graph'
 
 let loading: Promise<Services & { notes: Note[]; pipelines: PipelineBoard[] }> | undefined
 function load(onError: (e: unknown) => void) {
@@ -136,8 +142,14 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books' | 'goals' | 'graph'>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
+  const [view, setView] = useState<View>(() => location.hash === '#solutions' ? 'solutions' : 'notes')
   const [studyTab, setStudyTab] = useState<'Flashcards' | 'Quizzes' | 'CBTs' | 'Exams'>('Flashcards')
+  const [homeSeen, setHomeSeen] = useState(readHomeSeen)
+  /** Leaving home for any workspace view marks the landing as seen. */
+  const go = useCallback((next: View) => {
+    if (next !== 'home') setHomeSeen(true)
+    setView(next)
+  }, [])
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
   const [activePipelineId, setActivePipelineId] = useState('')
@@ -173,6 +185,8 @@ export default function App() {
     localStorage.setItem('kernellabs.editorFont', editorFont)
   }, [editorFont])
 
+  useLayoutEffect(() => { document.documentElement.dataset.view = view }, [view])
+
   useEffect(() => {
     const fail = (e: unknown) => setError(`Could not save or load: ${String(e)}`)
     load(fail).then(({ notes, pipelines, ...rest }) => {
@@ -181,11 +195,18 @@ export default function App() {
       setPipelines(pipelines)
       setActivePipelineId(pipelines[0].id)
       setActiveId(notes.find((note) => note.kind === 'database' && note.title === 'Tasks')?.id ?? notes[0].id)
+      // A fresh install opens on the landing page; anyone with pages goes straight to their notes.
+      // A deep link such as #solutions keeps its view.
+      setView((current) => (!homeSeen && !notes.some((note) => !note.deletedAt && !note.kind) && current === 'notes' ? 'home' : current))
     }, fail)
   }, [])
 
-  const add = useCallback((parentId: string | null = null, title = '') => {
-    const note = blank(parentId, title)
+  useEffect(() => {
+    if (homeSeen) localStorage.setItem('kernellabs.homeSeen', '1')
+  }, [homeSeen])
+
+  const add = useCallback((parentId: string | null = null, title = '', content?: JSONContent) => {
+    const note = blank(parentId, title, content)
     services.current?.saver.save(note)
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
@@ -202,7 +223,7 @@ export default function App() {
     setNotes((all) => [note, ...all])
     if (open) {
       setActiveId(note.id)
-      setView('notes')
+      go('notes')
     }
     return note.id
   }, [])
@@ -213,8 +234,8 @@ export default function App() {
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
     setActiveId(note.id)
-    setView('notes')
-  }, [])
+    go('notes')
+  }, [go])
 
   const addBook = useCallback((parentId: string | null = null) => {
     const note = blank(parentId, 'Untitled book')
@@ -223,7 +244,7 @@ export default function App() {
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
     setActiveId(note.id)
-    setView('notes')
+    go('notes')
   }, [])
 
   const addTaskToDatabase = useCallback((title: string, pageId: string, taskId: string, completed: boolean): TaskAddResult => {
@@ -257,19 +278,30 @@ export default function App() {
 
   const create = useCallback((parentId: string | null = null) => {
     const parent = notes.find((note) => note.id === parentId)
-    setView('notes')
+    go('notes')
     if (parent?.kind === 'database') addRow(parent.id)
     else setActiveId(add(parentId))
-  }, [add, addRow, notes])
+  }, [add, addRow, notes, go])
+
+  /** A practice problem from the landing page opens as a note with its hints and solution. */
+  const practise = useCallback((problem: PracticeProblem) => {
+    const existing = notes.find((note) => !note.deletedAt && !note.kind && note.title === problem.title && JSON.stringify(note.content).includes("\"problem\""))
+    go('notes')
+    if (existing) return setActiveId(existing.id)
+    setActiveId(add(null, problem.title, practiceNote(problem)))
+  }, [notes, add, go])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
       const key = e.key.toLowerCase()
+      // Home works from anywhere, including while typing in the editor.
+      if (key === 'h' && e.shiftKey) { e.preventDefault(); go('home'); return }
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, math-field, [contenteditable="true"]')) return
       if (key === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (key === 'n') { e.preventDefault(); create(null) }
       if (key === 's') e.preventDefault() // already saved
+      if (key === '\\') { e.preventDefault(); setMenu((value) => !value) }
     }
     const onLeave = (e: BeforeUnloadEvent) => {
       if (services.current?.saver.isBusy() || services.current?.pipelineSaver.isBusy()) e.preventDefault()
@@ -280,13 +312,13 @@ export default function App() {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('beforeunload', onLeave)
     }
-  }, [create])
+  }, [create, go])
 
   useEffect(() => {
-    const openStudy = () => setView('study')
+    const openStudy = () => go('study')
     window.addEventListener(OPEN_STUDY, openStudy)
     return () => window.removeEventListener(OPEN_STUDY, openStudy)
-  }, [])
+  }, [go])
 
   const active = notes.find((n) => n.id === activeId)
 
@@ -554,8 +586,7 @@ export default function App() {
 
         const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
         if (!latestCard || latestCard.status !== 'running' ||
-          latestCard.prompt !== card.prompt ||
-          latestCard.action !== card.action ||
+          latestCard.prompt !== card.prompt || latestCard.action !== card.action ||
           latestCard.studyLevel !== card.studyLevel) return
         let shown = output
         if (isStudyAction(card.action)) {
@@ -662,7 +693,7 @@ export default function App() {
 
   const pages: PagesApi = {
     list: () => notes.filter((n) => !n.deletedAt && n.kind !== 'database-row').map((n) => ({ id: n.id, title: n.title })),
-    open: (id) => { setView('notes'); setActiveId(id) },
+    open: (id) => { go('notes'); setActiveId(id) },
     preview: (id) => {
       const note = notes.find((item) => item.id === id && !item.deletedAt)
       return note && { title: note.title, text: docText(note.content).slice(0, 220) }
@@ -674,7 +705,7 @@ export default function App() {
       const board = pipelinesRef.current.find((pipeline) => pipeline.cards.some((card) => card.id === cardId))
       if (board) setActivePipelineId(board.id)
       setFocusedPipelineCard(cardId)
-      setView('pipelines')
+      go('pipelines')
     },
     runPipelineCard: runPipelineCard,
     hasPipelineCard: (cardId) => pipelinesRef.current.some((pipeline) => pipeline.cards.some((card) => card.id === cardId)),
@@ -731,43 +762,46 @@ export default function App() {
   return (
     <PagesContext.Provider value={pages}>
     <div className={`app${view === 'solutions' ? ' solving' : ''}${menu ? '' : ' menu-closed'}`}>
-      {!menu && <button type="button" className="menu-open" aria-label="Show menu" onClick={() => setMenu(true)}>☰</button>}
+      {!menu && <button type="button" className="menu-open" aria-label="Show menu" title="Show menu (Ctrl+\)" onClick={() => setMenu(true)}>☰</button>}
       <aside className="app-sidebar">
-        <div className="sidebar-brand"><span className="brand-mark">V</span><strong>Vord</strong><button type="button" className="sidebar-hide" aria-label="Hide menu" onClick={() => setMenu(false)}>«</button></div>
+        <div className="sidebar-brand">
+          <button type="button" className="sidebar-home" onClick={() => go('home')} aria-current={view === 'home' ? 'page' : undefined} title="Vord home (Ctrl+Shift+H)"><BrandMark /><strong>Vord</strong></button>
+          <button type="button" className="sidebar-hide" aria-label="Hide menu" title="Hide menu (Ctrl+\)" onClick={() => setMenu(false)}>«</button>
+        </div>
         <button className="sidebar-search" onClick={() => setPalette(true)}><Search size={15} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
         <div className="sidebar-create">
           <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>New page</span></button>
           <button type="button" onClick={() => addBook(null)} title="New book"><BookOpen size={15} /><span>New book</span></button>
         </div>
         <nav className="sidebar-nav" aria-label="Workspace">
-          <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => setView('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
-          <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}><Check size={16} /><span>Task database</span></button>
-          <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => setView('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
-          <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => setView('goals')}><Target size={16} /><span>Goals</span></button>
-          <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => setView('graph')}><Waypoints size={16} /><span>Graph</span></button>
-          <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => setView('git')}><GitBranch size={16} /><span>Source control</span></button>
-          <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => setView('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
-          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
-          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}><Sparkles size={16} /><span>Study</span></button>
-          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => setView('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
+          <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
+          <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}><Check size={16} /><span>Task database</span></button>
+          <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
+          <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => go('goals')}><Target size={16} /><span>Goals</span></button>
+          <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
+          <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
+          <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
+          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
+          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')}><Sparkles size={16} /><span>Study</span></button>
+          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
         </nav>
         <div className="sidebar-scroll">
         <section className="sidebar-library">
           <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
-          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
+          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} />
         </section>
         <details className="sidebar-fold">
           <summary>Tasks for today</summary>
         <section className="sidebar-today" aria-label="Tasks for today">
           <div className="sidebar-section-heading">
             <span>{pickedDay === today ? 'Today’s tasks' : new Date(`${pickedDay}T00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-            <button type="button" onClick={() => setView('today')}>View</button>
+            <button type="button" onClick={() => go('today')}>View</button>
           </div>
           {pickedDay !== today && <button type="button" className="sidebar-day-reset" onClick={() => setPickedDay(today)}>← Back to today</button>}
           {dayTasks.filter((task) => task.properties?.status !== 'Done').slice(0, 4).map((task) => (
             <div className="sidebar-task" key={task.id}>
               <button type="button" className="sidebar-task-check" aria-label={`Complete ${task.title}`} onClick={() => update({ ...task, properties: { ...task.properties, status: 'Done' }, updatedAt: Date.now() })} />
-              <button type="button" className="sidebar-task-title" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}>{task.title || 'Untitled task'}</button>
+              <button type="button" className="sidebar-task-title" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}>{task.title || 'Untitled task'}</button>
             </div>
           ))}
           {!dayTasks.some((task) => task.properties?.status !== 'Done') && <p className="sidebar-empty">{pickedDay === today ? 'Nothing scheduled. Add a task below.' : 'Nothing scheduled for this day.'}</p>}
@@ -787,28 +821,34 @@ export default function App() {
       </aside>
       <main ref={mainRef}>
         {error && <p className="error" role="alert">{error}</p>}
-        {view === 'solutions' ? (
+        {view === 'home' ? (
+          <Landing
+            onStart={() => create(null)}
+            onPractice={practise}
+            onNotes={notes.some((note) => !note.deletedAt && !note.kind) ? () => go('notes') : undefined}
+          />
+        ) : view === 'solutions' ? (
           <Suspense fallback={<p>Loading…</p>}>
-            <SolutionsView onExit={() => setView('notes')} />
+            <SolutionsView onExit={() => go('notes')} />
           </Suspense>
         ) : view === 'today' ? (
           <section className="today-workspace">
             <header className="workspace-heading">
               <div><p className="workspace-kicker">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>Today</h1><p>Tasks due today and anything overdue.</p></div>
-              <button className="workspace-secondary" type="button" onClick={() => setView('calendar')}><CalendarDays size={16} /> Open calendar</button>
+              <button className="workspace-secondary" type="button" onClick={() => go('calendar')}><CalendarDays size={16} /> Open calendar</button>
             </header>
             <div className="today-task-entry"><QuickTask label="Add a task…  !high  #area  tomorrow" extra={{ date: today }} onAdd={quickAddTask} /></div>
             <div className="today-list">
               {todayTasks.map((task) => (
                 <article className="today-task" data-done={task.properties?.status === 'Done'} key={task.id}>
                   <button type="button" className="today-task-check" aria-label={task.properties?.status === 'Done' ? `Reopen ${task.title}` : `Complete ${task.title}`} onClick={() => update({ ...task, properties: { ...task.properties, status: task.properties?.status === 'Done' ? 'Not started' : 'Done' }, updatedAt: Date.now() })}>{task.properties?.status === 'Done' ? <Check size={15} /> : null}</button>
-                  <button type="button" className="today-task-open" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}><strong>{task.title || 'Untitled task'}</strong><span>{task.properties?.date === today ? 'Due today' : `Overdue · ${task.properties?.date}`}</span></button>
+                  <button type="button" className="today-task-open" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}><strong>{task.title || 'Untitled task'}</strong><span>{task.properties?.date === today ? 'Due today' : `Overdue · ${task.properties?.date}`}</span></button>
                   <span className="today-priority" data-priority={task.properties?.priority}>{task.properties?.priority ?? 'Normal'}</span>
                 </article>
               ))}
               {!todayTasks.length && <div className="today-empty"><Check size={20} /><h2>You’re clear for today</h2><p>Add a task, or browse your calendar to plan ahead.</p></div>}
             </div>
-            <footer className="today-footer"><span>{todayTasks.filter((task) => task.properties?.status !== 'Done').length} open</span><button type="button" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); setView('notes') } }}>Open task database <span aria-hidden="true">→</span></button></footer>
+            <footer className="today-footer"><span>{todayTasks.filter((task) => task.properties?.status !== 'Done').length} open</span><button type="button" onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}>Open task database <span aria-hidden="true">→</span></button></footer>
           </section>
         ) : view === 'calendar' ? (
           <section className="calendar-workspace"><header className="workspace-heading"><div><p className="workspace-kicker">PLAN YOUR WORK</p><h1>Calendar</h1><p>Drag tasks onto a date, or choose a day in the task table.</p></div></header><CalendarView rows={taskRows} onUpdate={update} /></section>
@@ -816,7 +856,7 @@ export default function App() {
           <GoalsView tasks={taskRows} onUpdate={update} onAdd={quickAddTask} />
         ) : view === 'graph' ? (
           <Suspense fallback={<p>Loading…</p>}>
-            <GraphView notes={notes} onOpen={(id) => { setActiveId(id); setView('notes') }} />
+            <GraphView notes={notes} onOpen={(id) => { setActiveId(id); go('notes') }} />
           </Suspense>
         ) : view === 'git' ? (
           <HistoryView
@@ -835,17 +875,17 @@ export default function App() {
             <header className="workspace-heading"><div><p className="workspace-kicker">YOUR LIBRARY</p><h1>Books</h1><p>A book collects pages — and other books — into one volume.</p></div><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> New book</button></header>
             <div className="book-grid">{rootBooks.map((book) => {
               const count = notes.filter((note) => note.parentId === book.id && note.kind !== 'database-row' && !note.deletedAt).length
-              return <button type="button" className="book-card" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><span className="book-card-icon"><BookOpen size={19} /></span><strong>{book.title}</strong><small>{count} {count === 1 ? 'entry' : 'entries'}</small><span className="book-card-arrow">→</span></button>
+              return <button type="button" className="book-card" key={book.id} onClick={() => { setActiveId(book.id); go('notes') }}><span className="book-card-icon"><BookOpen size={19} /></span><strong>{book.title}</strong><small>{count} {count === 1 ? 'entry' : 'entries'}</small><span className="book-card-arrow">→</span></button>
             })}{!rootBooks.length && <div className="books-empty"><BookOpen size={22} /><h2>Your library is ready</h2><p>Create a book to collect pages, chapters, and code notes in one place.</p><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> Create your first book</button></div>}</div>
           </section>
         ) : view === 'study' ? (
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
-            onOpenPipelines={() => setView('pipelines')}
+            onOpenPipelines={() => go('pipelines')}
             initialTab={studyTab}
             onUpdate={update}
             onAddTodo={(title) => addTodos([{ title }])}
-            onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); setView('notes') } }}
+            onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); go('notes') } }}
           />
         ) : view === 'pipelines' ? (
           <>
@@ -888,8 +928,8 @@ export default function App() {
                 focusedCardId={focusedPipelineCard}
                 onChange={(next) => updatePipelineData(activePipeline.id, () => next)}
                 onRunCard={(cardId) => { void runPipelineCard(cardId, activePipeline.id) }}
-                onOpenStudy={(tab) => { setStudyTab(tab); setView('study') }}
-                onOpenNote={(noteId) => { setActiveId(noteId); setView('notes') }}
+                onOpenStudy={(tab) => { setStudyTab(tab); go('study') }}
+                onOpenNote={(noteId) => { setActiveId(noteId); go('notes') }}
               />
             )}
           </>
@@ -924,8 +964,8 @@ export default function App() {
               {active.kind === 'book' && <p className="page-heading-subtitle">A collection of {bookChildren.length} {bookChildren.length === 1 ? 'entry' : 'entries'} — {bookPages.length} {bookPages.length === 1 ? 'page' : 'pages'}, {childBooks.length} {childBooks.length === 1 ? 'book' : 'books'}.</p>}
             </header>
             {active.kind === 'book' && <section className="book-contents"><div className="book-contents-heading"><div><h2>Inside this book</h2><p>Keep chapters, notes and smaller books together.</p></div><div className="book-contents-actions"><button className="workspace-secondary" type="button" onClick={() => create(active.id)}><Plus size={15} /> Add page</button><button className="workspace-secondary" type="button" onClick={() => addBook(active.id)}><BookOpen size={15} /> Add book</button></div></div>
-              {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
-              <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); setView('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
+              {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); go('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
+              <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); go('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
             </section>}
             <ExportNote title={active.title} content={active.content} />
             <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
@@ -959,10 +999,12 @@ export default function App() {
         <Palette
           notes={notes.filter((note) => !note.deletedAt && note.kind !== 'database-row')}
           search={(q) => services.current?.search.query(q) ?? []}
-          onOpen={(id) => { setActiveId(id); setView('notes') }}
+          onOpen={(id) => { setActiveId(id); go('notes') }}
           onNew={() => create(null)}
           onDelete={() => setConfirming(true)}
           onClose={() => setPalette(false)}
+          onGo={(target) => go(target)}
+          currentView={view}
         />
       )}
       <QuickCapture notes={notes} disabled={!services.current} onSave={saveCapture} />
