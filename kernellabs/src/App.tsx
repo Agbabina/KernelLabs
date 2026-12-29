@@ -513,7 +513,9 @@ export default function App() {
 
         const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
         if (!latestCard || latestCard.status !== 'running' ||
-          latestCard.prompt !== card.prompt || latestCard.action !== card.action || latestCard.studyLevel !== card.studyLevel) return
+          latestCard.prompt !== card.prompt ||
+          latestCard.action !== card.action ||
+          latestCard.studyLevel !== card.studyLevel) return
         let shown = output
         if (isStudyAction(card.action)) {
           const result = readStudyReply(card.action, output)
@@ -738,7 +740,6 @@ export default function App() {
                     {pipelines.map((item) => <option key={item.id} value={item.id}>{item.name || 'Untitled pipeline'}</option>)}
                   </select>
                 </label>
-
                 {activePipeline && (
                   <label>
                     Name
@@ -805,7 +806,7 @@ export default function App() {
       {confirming && active && (
         <div className="overlay">
           <div className="math-dialog" role="alertdialog" aria-label="Delete note">
-            <p>Delete \"{active.title}\"? This cannot be undone.</p>
+            <p>Delete "{active.title}"? This cannot be undone.</p>
             <button onClick={remove}>Delete</button>{' '}
             <button autoFocus onClick={() => setConfirming(false)}>Cancel</button>
           </div>
