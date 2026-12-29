@@ -141,7 +141,7 @@ export const createExtensions = (editMath: (target: MathTarget) => void, pages: 
     onClick: (node, pos) => editMath({ type: 'blockMath', pos, latex: node.attrs.latex }),
   }),
   TableKit.configure({ table: { resizable: true } }),
-  Placeholder.configure({ placeholder: "Press ↓ for commands, '[[" to link a page" }),
+  Placeholder.configure({ placeholder: "Press ↓ for commands, '[[' to link a page" }),
   MathShortcuts,
   SlashMenu,
   // Excalidraw: add your drawing node extension here.
