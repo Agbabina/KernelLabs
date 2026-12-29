@@ -122,7 +122,7 @@ export function findDelimiterIssues(source: string, language: string): CodeIssue
     issues.push({ from: quoteStart, to: source.length, message: 'Unclosed string literal' })
   }
   for (const opener of stack) {
-    issues.push({ from: opener.at, to: opener.at + 1, message: `Missing closing '${opener.value === '(' ? ')' : opener.value === '[' ? ']' : '}'}` })
+    issues.push({ from: opener.at, to: opener.at + 1, message: `Missing closing '${opener.value === '(' ? ')' : opener.value === '[' ? ']' : '}'}`'` })
   }
   return issues
 }
@@ -135,10 +135,10 @@ export function detectCodeLanguage(source: string): string {
   if (/^\s*(?:SELECT\s[\s\S]+?\bFROM\b|INSERT\s+INTO\b|CREATE\s+TABLE\b)/im.test(text)) return 'sql'
   if (/^\s*package\s+\w+/m.test(text) || /\bfunc\s+(?:\([^)]*\)\s*)?\w+\s*\(/.test(text) || /\b(?:fmt\.Println|go\s+func)\b/.test(text)) return 'go'
   if (/^\s*(?:use\s+[\w:]+|fn\s+main\s*\(|pub\s+(?:fn|struct|enum)|let\s+mut\s+)/m.test(text) || /\b(?:println!|eprintln!|impl\s+\w+|trait\s+\w+)\b/.test(text)) return 'rust'
-  if (/^\s*(?:from\s+\w+\s+import|import\s+\w+|def\s+\w+\s*\(|class\s+\w+\s*[:(]|print\s*\()/m.test(text) || /\bself\s*\./.test(text)) return 'python'
+  if (/^\s*(from\s+\w+\s+import|import\s+\w+|def\s+\w+\s*\(|class\s+\w+\s*[:(]|print\s*\()/m.test(text) || /\bself\s*\./.test(text)) return 'python'
   if (/#include\s*[<"]|std::|\b(cout|cin)\s*<</.test(text)) return 'cpp'
-  if (/\b(public|private|protected)\s+static\s+void\s+main\s*\(/.test(text) || /System\out\println/.test(text)) return 'java'
-  if (/\b(using\s+System;|namespace\s+\w+|Console\WriteLine|public\s+class\s+\w+\s*\{)/.test(text)) return 'csharp'
+  if (/\b(public|private|protected)\s+static\s+void\s+main\s*\(/.test(text) || /System\.out\.println/.test(text)) return 'java'
+  if (/\b(using\s+System;|namespace\s+\w+|Console\.WriteLine|public\s+class\s+\w+\s*\{)/.test(text)) return 'csharp'
   if (/\b(interface|type)\s+\w+\s*(=|\{)|:\s*(string|number|boolean)(\[\])?\b/.test(text)) return 'typescript'
   return 'javascript'
 }

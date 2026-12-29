@@ -2,7 +2,7 @@ import katex from 'katex'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePlotCanvas, type PlotOptions } from './usePlotCanvas'
 
-const trustMaths = (context: katex.TrustContext) => context.command === '\htmlData'
+const trustMaths = (context: katex.TrustContext) => context.command === '\\htmlData'
 
 /** KaTeX-rendered LaTeX. Inline unless `display`; fails softly on bad input. */
 export function Tex({ children, display, className }: { children: string; display?: boolean; className?: string }) {

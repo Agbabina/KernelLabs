@@ -85,7 +85,6 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       blocks.push(
         <div key={`table-${blocks.length}`} className="pipeline-table-wrap"><table className="pipeline-markdown-table">
           <thead><tr>{headers.map((cell, column) => <th key={`head-${column}`}>{renderInline(cell, `table-${blocks.length}-head-${column}`)}</th>)}</tr></thead>
-          <tbody>{rows.map((row, rowIndex) => <tr key={r`head-${column}`}>{renderInline(cell, `table-${blocks.length}-head-${column}`)}</th>)}</tr></thead>
           <tbody>{rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`}>{headers.map((_, column) => <td key={`cell-${column}`}>{renderInline(row[column] ?? '', `table-${blocks.length}-${rowIndex}-${column}`)}</td>)}</tr>)}</tbody>
         </table></div>,
       )
@@ -121,7 +120,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
               : level === 3 ? <h3>{children}</h3>
                 : level === 4 ? <h4>{children}</h4>
                   : level === 5 ? <h5>{children}</h5>
-                    : level === 6 ? <h6>{children}</h6>}
+                    : <h6>{children}</h6>}
         </Fragment>,
       )
       index++
