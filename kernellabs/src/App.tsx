@@ -257,7 +257,7 @@ export default function App() {
 
   /** A practice problem from the landing page opens as a note with its hints and solution. */
   const practise = useCallback((problem: PracticeProblem) => {
-    const existing = notes.find((note) => !note.deletedAt && !note.kind && note.title === problem.title && JSON.stringify(note.content).includes('\"problem\"'))
+    const existing = notes.find((note) => !note.deletedAt && !note.kind && note.title === problem.title && JSON.stringify(note.content).includes('"problem"'))
     go('notes')
     if (existing) return setActiveId(existing.id)
     setActiveId(add(null, problem.title, practiceNote(problem)))
@@ -266,7 +266,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable=\"true\"]')) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
       const key = e.key.toLowerCase()
       if (key === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (key === 'n') { e.preventDefault(); create(null) }
