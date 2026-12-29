@@ -1,6 +1,10 @@
 import type { JSONContent } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
-import { EditorContent, useEditor } from '@tiptap/react'
+import type { Level } from '@tiptap/extension-heading'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import {
+  Bold, Code, Heading1, Heading2, Heading3, Italic, List, ListOrdered, ListTodo, Maximize, MessageSquare, Quote, Strikethrough, Sigma, Type,
+} from 'lucide-react'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AiMenu } from './AiMenu'
 import { askAi, textToBlocks } from './aiText'
@@ -12,11 +16,23 @@ import { createEmptyProblem } from './problemData'
 import { PagesContext } from './pages'
 import { createExtensions, type MathTarget } from './extensions'
 import { MathDialog } from './MathDialog'
+import type { CalloutType } from './Callout'
 
 /** A new equation or template that the user has not filled in yet. */
 const isUnfilled = (latex: string) => !latex || latex.includes('\\placeholder')
 
 interface Props { pageId: string; content: JSONContent; onChange: (content: JSONContent) => void }
+
+const callouts: [CalloutType, string][] = [
+  ['example', 'Exercise callout'],
+  ['tip', 'Hint callout'],
+  ['definition', 'Definition callout'],
+  ['theorem', 'Theorem callout'],
+  ['proof', 'Proof callout'],
+  ['note', 'Note callout'],
+  ['warning', 'Warning callout'],
+  ['question', 'Question callout'],
+]
 
 /** Mounted once per note (keyed by id), so undo history never crosses notes. */
 export function Editor({ pageId, content, onChange }: Props) {
@@ -46,6 +62,29 @@ export function Editor({ pageId, content, onChange }: Props) {
           queueMicrotask(() => setMath({ type, pos, latex: node.attrs.latex }))
         }
       })
+    },
+  })
+
+  // Live states for the toolbar and the status line.
+  const live = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      if (!current) return null
+      const text = current.getText()
+      return {
+        bold: current.isActive('bold'),
+        italic: current.isActive('italic'),
+        strike: current.isActive('strike'),
+        heading: current.isActive('heading') ? Number(current.getAttributes('heading').level) || 0 : 0,
+        bullet: current.isActive('bulletList'),
+        ordered: current.isActive('orderedList'),
+        tasks: current.isActive('taskList'),
+        quote: current.isActive('blockquote'),
+        code: current.isActive('codeBlock'),
+        callout: current.isActive('callout'),
+        words: text.split(/\s+/).filter(Boolean).length,
+        characters: text.replace(/\s/g, '').length,
+      }
     },
   })
 
@@ -144,44 +183,96 @@ export function Editor({ pageId, content, onChange }: Props) {
     if (!chain) return
     if (value === 'problem') {
       chain.insertContent({ type: 'problem', attrs: { problem: createEmptyProblem() } }).run()
-    } else if (value === 'exercise') {
-      chain.setCallout({ type: 'example' }).run()
-    } else if (value === 'hint') {
-      chain.setCallout({ type: 'tip' }).run()
+    } else if (value === 'code') {
+      chain.setCodeBlock().run()
+    } else if (value === 'equation') {
+      // An empty display equation opens its editor straight away.
+      chain.insertContent({ type: 'blockMath', attrs: { latex: '' } }).run()
+    } else if (value === 'table') {
+      chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+    } else if (value === 'divider') {
+      chain.setHorizontalRule().run()
+    } else if (value) {
+      chain.setCallout({ type: value as CalloutType }).run()
     }
     setInsertBlock('')
   }
 
+  const run = (label: string, command: () => void) => ({
+    type: 'button' as const,
+    title: label,
+    'aria-label': label,
+    disabled: !editor,
+    onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+    onClick: command,
+  })
+  const pressed = (on: boolean) => ({ 'aria-pressed': on, className: `tool ${on ? 'is-on' : ''}` })
+  const tool = (label: string, on: boolean, command: () => void, Icon: typeof Bold, shortcut = '') => (
+    <button {...run(`${label}${shortcut ? ` (${shortcut})` : ''}`, command)} {...pressed(on)}>
+      <Icon size={16} aria-hidden="true" />
+      <span className="tool-label">{label}</span>
+    </button>
+  )
+
   return (
     <>
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">
-        <button type="button" title="Bold" aria-label="Bold" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></button>
-        <button type="button" title="Italic" aria-label="Italic" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><em>I</em></button>
-        <button type="button" title="Strikethrough" aria-label="Strikethrough" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleStrike().run()}><s>S</s></button>
+        <div className="toolbar-group" role="group" aria-label="Marks">
+          {tool('Bold', live?.bold ?? false, () => editor?.chain().focus().toggleBold().run(), Bold, 'Ctrl+B')}
+          {tool('Italic', live?.italic ?? false, () => editor?.chain().focus().toggleItalic().run(), Italic, 'Ctrl+I')}
+          {tool('Strikethrough', live?.strike ?? false, () => editor?.chain().focus().toggleStrike().run(), Strikethrough, 'Ctrl+Shift+S')}
+        </div>
         <span className="toolbar-divider" aria-hidden="true" />
-        <button type="button" title="Heading 1" aria-label="Heading 1" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
-        <button type="button" title="Heading 2" aria-label="Heading 2" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-        <button type="button" title="Heading 3" aria-label="Heading 3" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}>H3</button>
+        <div className="toolbar-group" role="group" aria-label="Headings">
+          {[1, 2, 3].map((level) => (
+            <button key={level} {...run(`Heading ${level} (Ctrl+Alt+${level})`, () => editor?.chain().focus().toggleHeading({ level: level as Level }).run())} {...pressed(live?.heading === level)}>
+              {level === 1 ? <Heading1 size={16} aria-hidden="true" /> : level === 2 ? <Heading2 size={16} aria-hidden="true" /> : <Heading3 size={16} aria-hidden="true" />}
+              <span className="tool-label">H{level}</span>
+            </button>
+          ))}
+        </div>
         <span className="toolbar-divider" aria-hidden="true" />
-        <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
-        <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
-        <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
-        <button type="button" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>Typewriter</button>
-        <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
-        <select
-          aria-label="Insert block"
-          title="Insert a problem or callout"
-          value={insertBlock}
-          disabled={!editor}
-          onMouseDown={(event) => event.stopPropagation()}
-          onChange={(event) => addBlock(event.target.value)}
-        >
-          <option value="">Insert block…</option>
-          <option value="problem">Problem</option>
-          <option value="exercise">Exercise callout</option>
-          <option value="hint">Hint callout</option>
-        </select>
-        <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
+        <div className="toolbar-group" role="group" aria-label="Lists">
+          {tool('Bullet list', live?.bullet ?? false, () => editor?.chain().focus().toggleBulletList().run(), List, 'Ctrl+Shift+8')}
+          {tool('Numbered list', live?.ordered ?? false, () => editor?.chain().focus().toggleOrderedList().run(), ListOrdered, 'Ctrl+Shift+7')}
+          {tool('To-do list', live?.tasks ?? false, () => editor?.chain().focus().toggleTaskList().run(), ListTodo, 'Ctrl+Shift+9')}
+          {tool('Quote', live?.quote ?? false, () => editor?.chain().focus().toggleBlockquote().run(), Quote, 'Ctrl+Shift+B')}
+        </div>
+        <span className="toolbar-divider" aria-hidden="true" />
+        <div className="toolbar-group" role="group" aria-label="Blocks">
+          {tool('Code block', live?.code ?? false, () => editor?.chain().focus().toggleCodeBlock().run(), Code, 'Ctrl+Alt+C')}
+          <button {...run('Display equation', () => addBlock('equation'))} className="tool"><Sigma size={16} aria-hidden="true" /><span className="tool-label">Equation</span></button>
+          <select
+            aria-label="Insert block"
+            title="Insert a problem, callout or table"
+            value={insertBlock}
+            disabled={!editor}
+            onMouseDown={(event) => event.stopPropagation()}
+            onChange={(event) => addBlock(event.target.value)}
+          >
+            <option value="">Insert block…</option>
+            <optgroup label="Study">
+              <option value="problem">Problem</option>
+              {callouts.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+            </optgroup>
+            <optgroup label="Layout">
+              <option value="table">Table</option>
+              <option value="divider">Divider</option>
+            </optgroup>
+          </select>
+        </div>
+        <span className="toolbar-divider" aria-hidden="true" />
+        <div className="toolbar-group" role="group" aria-label="Modes">
+          <button type="button" className={`tool ${typewriter ? 'is-on' : ''}`} aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)} title="Typewriter keeps the current line mid-screen">
+            <Type size={16} aria-hidden="true" /><span className="tool-label">Typewriter</span>
+          </button>
+          <button type="button" className={`tool ${chatOpen ? 'is-on' : ''}`} aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)} title="Ask about this note">
+            <MessageSquare size={16} aria-hidden="true" /><span className="tool-label">Chat</span>
+          </button>
+          <button type="button" className={`tool ${focusMode ? 'is-on' : ''}`} title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>
+            <Maximize size={16} aria-hidden="true" /><span className="tool-label">{focusMode ? 'Exit focus' : 'Focus'}</span>
+          </button>
+        </div>
       </div>
       <div className="editor-wrap" ref={setWrap} {...dropHandlers(editor)}>
         <EditorContent editor={editor} className="editor" />
@@ -189,6 +280,12 @@ export function Editor({ pageId, content, onChange }: Props) {
         {editor && <AiMenu editor={editor} pages={() => pages.current.list()} />}
         <HoverCard wrap={wrap} pages={() => pages.current} />
       </div>
+      {live && (
+        <footer className="editor-status" aria-label="Document statistics">
+          <span>{live.words} {live.words === 1 ? 'word' : 'words'} · {live.characters.toLocaleString()} characters</span>
+          <span className="status-hints"><kbd>Esc</kbd> select block · <kbd>/</kbd> commands · <kbd>[[</kbd> link page</span>
+        </footer>
+      )}
       {chatOpen && (
         <div className="note-chat" aria-label="Chat with note">
           <strong>Ask about this note</strong>
