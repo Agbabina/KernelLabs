@@ -25,25 +25,25 @@ interface Sweep {
 const SWEEPS: Sweep[] = [
   {
     id: 'sin', label: 'sin x', f: Math.sin, d: Math.cos,
-    fTex: 'f(x) = \sin x', dTex: "f'(x) = \cos x",
+    fTex: 'f(x) = \\sin x', dTex: "f'(x) = \\cos x",
     fBounds: { x0: -6.9, x1: 6.9, y0: -2.3, y1: 2.3 }, dBounds: { x0: -6.9, x1: 6.9, y0: -2.3, y1: 2.3 },
     x0: -6.6, x1: 6.6,
   },
   {
     id: 'quad', label: 'x²/3 − 2', f: (x) => (x * x) / 3 - 2, d: (x) => (2 * x) / 3,
-    fTex: 'f(x) = \tfrac{x^2}{3} - 2', dTex: "f'(x) = \tfrac{2x}{3}",
+    fTex: 'f(x) = \\tfrac{x^2}{3} - 2', dTex: "f'(x) = \\tfrac{2x}{3}",
     fBounds: { x0: -5.9, x1: 5.9, y0: -3.4, y1: 8 }, dBounds: { x0: -5.9, x1: 5.9, y0: -4.4, y1: 4.4 },
     x0: -5.6, x1: 5.6,
   },
   {
     id: 'cubic', label: 'x³/4 − 3x/2', f: (x) => (x * x * x) / 4 - (3 * x) / 2, d: (x) => (3 * x * x) / 4 - 1.5,
-    fTex: 'f(x) = \tfrac{x^3}{4} - \tfrac{3x}{2}', dTex: "f'(x) = \tfrac{3x^2}{4} - \tfrac{3}{2}",
+    fTex: 'f(x) = \\tfrac{x^3}{4} - \\tfrac{3x}{2}', dTex: "f'(x) = \\tfrac{3x^2}{4} - \\tfrac{3}{2}",
     fBounds: { x0: -3.2, x1: 3.2, y0: -3, y1: 3 }, dBounds: { x0: -3.2, x1: 3.2, y0: -3, y1: 6 },
     x0: -3, x1: 3,
   },
   {
     id: 'bell', label: 'e^(−x²/4)', f: (x) => Math.exp(-(x * x) / 4), d: (x) => (-x / 2) * Math.exp(-(x * x) / 4),
-    fTex: 'f(x) = \mathrm{e}^{-x^2/4}', dTex: "f'(x) = -\tfrac{x}{2}\,\mathrm{e}^{-x^2/4}",
+    fTex: 'f(x) = \\mathrm{e}^{-x^2/4}', dTex: "f'(x) = -\\tfrac{x}{2}\\,\\mathrm{e}^{-x^2/4}",
     fBounds: { x0: -6.9, x1: 6.9, y0: -0.5, y1: 1.6 }, dBounds: { x0: -6.9, x1: 6.9, y0: -1.1, y1: 1.1 },
     x0: -6.6, x1: 6.6,
   },

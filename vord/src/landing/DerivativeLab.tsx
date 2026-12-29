@@ -25,22 +25,22 @@ const TERMS: Record<string, Term> = {
 
 const PROOF: { tex: string; note: string; a: number; h: number }[] = [
   {
-    tex: "f'(a) = \htmlData{term=lim}{\lim_{h \to 0}} \frac{\htmlData{term=rise}{f(a+h) - f(a)}}{\htmlData{term=run}{h}}",
+    tex: "f'(a) = \\htmlData{term=lim}{\\lim_{h \\to 0}} \\frac{\\htmlData{term=rise}{f(a+h) - f(a)}}{\\htmlData{term=run}{h}}",
     note: 'Start from the definition: the slope of the tangent is the limit of secant slopes as the step shrinks.',
     a: 0.6, h: 1.2,
   },
   {
-    tex: '\frac{f(a+h) - f(a)}{h} = \frac{(a+h)^3 - 3(a+h) - a^3 + 3a}{h}',
+    tex: '\\frac{f(a+h) - f(a)}{h} = \\frac{(a+h)^3 - 3(a+h) - a^3 + 3a}{h}',
     note: 'Substitute f(x) = x³ − 3x and write out the numerator.',
     a: 0.6, h: 0.8,
   },
   {
-    tex: '\frac{3a^2 h + 3a h^2 + h^3 - 3h}{h} = 3a^2 + 3ah + h^2 - 3',
+    tex: '\\frac{3a^2 h + 3a h^2 + h^3 - 3h}{h} = 3a^2 + 3ah + h^2 - 3',
     note: 'Expand, collect like terms and cancel h (h ≠ 0).',
     a: 0.6, h: 0.45,
   },
   {
-    tex: "f'(a) = \htmlData{term=lim}{\lim_{h \to 0}} (3a^2 + 3ah + h^2 - 3) = 3a^2 - 3",
+    tex: "f'(a) = \\htmlData{term=lim}{\\lim_{h \\to 0}} (3a^2 + 3ah + h^2 - 3) = 3a^2 - 3",
     note: 'Let h → 0: the dashed secant turns into the orange tangent.',
     a: 0.6, h: 0.001,
   },
@@ -147,7 +147,7 @@ export function DerivativeLab() {
 
   const secantSlope = (f(a + h) - f(a)) / h
   const m = df(a)
-  const tangentTex = `y = ${signed(m)}\,(x ${a < 0 ? '+' : '-'} ${Math.abs(a).toFixed(2)}) ${signed(f(a))}`
+  const tangentTex = `y = ${signed(m)}\\,(x ${a < 0 ? '+' : '-'} ${Math.abs(a).toFixed(2)}) ${signed(f(a))}`
   const coverage = Math.round((traced / visited.current.length) * 100)
 
   return (
@@ -200,11 +200,11 @@ export function DerivativeLab() {
         }} />
         <div className="proof-side">
           <p className="prose">
-            Each step of the proof moves the picture: the dashed secant closes in on the orange tangent as <Tex>{'h \to 0'}</Tex>.
+            Each step of the proof moves the picture: the dashed secant closes in on the orange tangent as <Tex>{'h \\to 0'}</Tex>.
             Try it yourself: set <Tex>{'a = -1'}</Tex> and check that <Tex>{"f'(-1) = 0"}</Tex> too.
           </p>
           <ul className="ticks">
-            <li><strong>Slope zero</strong> at <Tex>{'x = \pm 1'}</Tex>: stationary points.</li>
+            <li><strong>Slope zero</strong> at <Tex>{'x = \\pm 1'}</Tex>: stationary points.</li>
             <li><strong>Slope positive</strong> where the curve rises, negative where it falls.</li>
             <li><strong>The derivative</strong> <Tex>{"f'(x) = 3x^2 - 3"}</Tex> is itself a curve: a parabola.</li>
           </ul>
