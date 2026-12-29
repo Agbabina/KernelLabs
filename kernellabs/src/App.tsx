@@ -1,6 +1,9 @@
 import type { JSONContent } from '@tiptap/core'
+import { Database, FilePlus2, GraduationCap, Home, PanelLeftClose, PanelLeftOpen, Search, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Editor } from './editor/Editor'
+import { BrandMark, Landing } from './landing/Landing'
+import { practiceNote, type PracticeProblem } from './landing/problems'
 import { PagesContext, type PagesApi, type TaskAddResult } from './editor/pages'
 import { openStore } from './storage'
 import { linksTo } from './storage/links'
@@ -32,10 +35,10 @@ const TASK_PROPERTIES: DatabaseProperty[] = [
   { key: 'priority', name: 'Priority', type: 'priority' },
 ]
 
-const blank = (parentId: string | null = null, title = ''): Note => {
+const blank = (parentId: string | null = null, title = '', content?: JSONContent): Note => {
   const now = Date.now()
   const first = title ? { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: title }] } : { type: 'paragraph' }
-  return { id: crypto.randomUUID(), parentId, title: title || 'Untitled', content: { type: 'doc', content: [first] }, createdAt: now, updatedAt: now }
+  return { id: crypto.randomUUID(), parentId, title: title || 'Untitled', content: content ?? { type: 'doc', content: [first] }, createdAt: now, updatedAt: now }
 }
 
 const databasePage = (title: string, databaseType: 'tasks' | 'table' = 'table'): Note => {
@@ -65,6 +68,15 @@ const readEditorFont = (): EditorFont => {
   const value = localStorage.getItem('kernellabs.editorFont')
   return value === 'serif' || value === 'mono' ? value : 'sans'
 }
+
+/** The sidebar shrinks to a rail on small windows until the user expands it. */
+const readRail = () => {
+  const value = localStorage.getItem('kernellabs.rail')
+  return value === null ? window.innerWidth < 720 : value === 'true'
+}
+const readHomeSeen = () => localStorage.getItem('kernellabs.homeSeen') === '1'
+
+type View = 'home' | 'notes' | 'pipelines' | 'study'
 
 let loading: Promise<Services & { notes: Note[]; pipelines: PipelineBoard[] }> | undefined
 function load(onError: (e: unknown) => void) {
@@ -113,7 +125,14 @@ export default function App() {
   const [palette, setPalette] = useState(false)
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [view, setView] = useState<'notes' | 'pipelines' | 'study'>('notes')
+  const [view, setView] = useState<View>('notes')
+  const [rail, setRail] = useState(readRail)
+  const [homeSeen, setHomeSeen] = useState(readHomeSeen)
+  /** Leaving home for any workspace view marks the landing as seen. */
+  const go = useCallback((next: View) => {
+    if (next !== 'home') setHomeSeen(true)
+    setView(next)
+  }, [])
   const [focusedPipelineCard, setFocusedPipelineCard] = useState<string | null>(null)
   const [pipelines, setPipelines] = useState<PipelineBoard[]>([])
   const [activePipelineId, setActivePipelineId] = useState('')
@@ -145,6 +164,12 @@ export default function App() {
     localStorage.setItem('kernellabs.editorFont', editorFont)
   }, [editorFont])
 
+  useLayoutEffect(() => {
+    document.documentElement.dataset.sidebar = rail ? 'rail' : 'full'
+    localStorage.setItem('kernellabs.rail', String(rail))
+  }, [rail])
+  useLayoutEffect(() => { document.documentElement.dataset.view = view }, [view])
+
   useEffect(() => {
     const fail = (e: unknown) => setError(`Could not save or load: ${String(e)}`)
     load(fail).then(({ notes, pipelines, ...rest }) => {
@@ -153,11 +178,17 @@ export default function App() {
       setPipelines(pipelines)
       setActivePipelineId(pipelines[0].id)
       setActiveId(notes.find((note) => note.kind === 'database' && note.title === 'Tasks')?.id ?? notes[0].id)
+      // A fresh install opens on the landing page; anyone with pages goes straight to their notes.
+      if (!homeSeen && !notes.some((note) => !note.deletedAt && !note.kind)) setView('home')
     }, fail)
   }, [])
 
-  const add = useCallback((parentId: string | null = null, title = '') => {
-    const note = blank(parentId, title)
+  useEffect(() => {
+    if (homeSeen) localStorage.setItem('kernellabs.homeSeen', '1')
+  }, [homeSeen])
+
+  const add = useCallback((parentId: string | null = null, title = '', content?: JSONContent) => {
+    const note = blank(parentId, title, content)
     services.current?.saver.save(note)
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
@@ -174,7 +205,7 @@ export default function App() {
     setNotes((all) => [note, ...all])
     if (open) {
       setActiveId(note.id)
-      setView('notes')
+      go('notes')
     }
     return note.id
   }, [])
@@ -185,8 +216,8 @@ export default function App() {
     services.current?.search.put(note)
     setNotes((all) => [note, ...all])
     setActiveId(note.id)
-    setView('notes')
-  }, [])
+    go('notes')
+  }, [go])
 
   const addTaskToDatabase = useCallback((title: string, pageId: string, taskId: string, completed: boolean): TaskAddResult => {
     const taskTitle = title.trim()
@@ -219,19 +250,29 @@ export default function App() {
 
   const create = useCallback((parentId: string | null = null) => {
     const parent = notes.find((note) => note.id === parentId)
-    setView('notes')
+    go('notes')
     if (parent?.kind === 'database') addRow(parent.id)
     else setActiveId(add(parentId))
-  }, [add, addRow, notes])
+  }, [add, addRow, notes, go])
+
+  /** A practice problem from the landing page opens as a note with its hints and solution. */
+  const practise = useCallback((problem: PracticeProblem) => {
+    const existing = notes.find((note) => !note.deletedAt && !note.kind && note.title === problem.title && JSON.stringify(note.content).includes('\"problem\"'))
+    go('notes')
+    if (existing) return setActiveId(existing.id)
+    setActiveId(add(null, problem.title, practiceNote(problem)))
+  }, [notes, add, go])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable=\"true\"]')) return
       const key = e.key.toLowerCase()
       if (key === 'k') { e.preventDefault(); e.stopPropagation(); setPalette((p) => !p) }
       if (key === 'n') { e.preventDefault(); create(null) }
       if (key === 's') e.preventDefault() // already saved
+      if (key === '\\') { e.preventDefault(); setRail((value) => !value) }
+      if (key === 'h' && e.shiftKey) { e.preventDefault(); go('home') }
     }
     const onLeave = (e: BeforeUnloadEvent) => {
       if (services.current?.saver.isBusy() || services.current?.pipelineSaver.isBusy()) e.preventDefault()
@@ -242,7 +283,7 @@ export default function App() {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('beforeunload', onLeave)
     }
-  }, [create])
+  }, [create, go])
 
   const active = notes.find((n) => n.id === activeId)
 
@@ -472,9 +513,7 @@ export default function App() {
 
         const latestCard = pipelinesRef.current.find((item) => item.id === currentPipelineId)?.cards.find((item) => item.id === cardId)
         if (!latestCard || latestCard.status !== 'running' ||
-          latestCard.prompt !== card.prompt ||
-          latestCard.action !== card.action ||
-          latestCard.studyLevel !== card.studyLevel) return
+          latestCard.prompt !== card.prompt || latestCard.action !== card.action || latestCard.studyLevel !== card.studyLevel) return
         let shown = output
         if (isStudyAction(card.action)) {
           const result = readStudyReply(card.action, output)
@@ -580,7 +619,7 @@ export default function App() {
 
   const pages: PagesApi = {
     list: () => notes.filter((n) => !n.deletedAt && n.kind !== 'database-row').map((n) => ({ id: n.id, title: n.title })),
-    open: (id) => { setView('notes'); setActiveId(id) },
+    open: (id) => { go('notes'); setActiveId(id) },
     preview: (id) => {
       const note = notes.find((item) => item.id === id && !item.deletedAt)
       return note && { title: note.title, text: docText(note.content).slice(0, 220) }
@@ -592,7 +631,7 @@ export default function App() {
       const board = pipelinesRef.current.find((pipeline) => pipeline.cards.some((card) => card.id === cardId))
       if (board) setActivePipelineId(board.id)
       setFocusedPipelineCard(cardId)
-      setView('pipelines')
+      go('pipelines')
     },
     runPipelineCard: runPipelineCard,
     hasPipelineCard: (cardId) => pipelinesRef.current.some((pipeline) => pipeline.cards.some((card) => card.id === cardId)),
@@ -613,18 +652,26 @@ export default function App() {
     : undefined
   const activePipeline = pipelines.find((pipeline) => pipeline.id === activePipelineId)
 
-  return (
-    <PagesContext.Provider value={pages}>
-    <div className="app">
-      <aside>
-        <p className="brand">Vord</p>
-        <button className="action" onClick={() => setPalette(true)}>Search <kbd>Ctrl K</kbd></button>
-        <button className="action" onClick={() => create(null)}>New page <kbd>Ctrl N</kbd></button>
-        <button className="action" onClick={addDatabase}>New database</button>
-        <button className="action" aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => setView('pipelines')}>Pipelines</button>
-        <button className="action" aria-current={view === 'study' ? 'page' : undefined} onClick={() => setView('study')}>Study</button>
-        <p className="section">Pages</p>
-        <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); setView('notes') }} onAdd={create} />
+  const sidebar =
+    <aside aria-label={rail ? 'Sidebar (collapsed)' : undefined}>
+      <div className="sidebar-head">
+        <button className="brand" onClick={() => go('home')} aria-current={view === 'home' ? 'page' : undefined} title="Vord home (Ctrl+Shift+H)">
+          <BrandMark />
+          <span className="label">Vord</span>
+        </button>
+        <button className="rail-toggle" onClick={() => setRail((value) => !value)} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} aria-pressed={rail} title="Toggle sidebar (Ctrl+\\)">
+          {rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
+      </div>
+      <button className="action" onClick={() => setPalette(true)} title="Search and commands (Ctrl+K)"><Search size={16} /><span className="label">Search</span><kbd>Ctrl K</kbd></button>
+      <button className="action" onClick={() => create(null)} title="New page (Ctrl+N)"><FilePlus2 size={16} /><span className="label">New page</span><kbd>Ctrl N</kbd></button>
+      <button className="action" onClick={addDatabase} title="New database"><Database size={16} /><span className="label">New database</span></button>
+      <button className="action" aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')} title="Pipelines"><Workflow size={16} /><span className="label">Pipelines</span></button>
+      <button className="action" aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')} title="Study"><GraduationCap size={16} /><span className="label">Study</span></button>
+      <p className="section">Pages</p>
+      <nav className="pages-nav" aria-label="Pages">
+        <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} />
+      </nav>
         <section className="appearance" aria-label="Appearance settings">
           <p className="section">Appearance</p>
           <label>
@@ -648,16 +695,27 @@ export default function App() {
             </select>
           </label>
         </section>
-      </aside>
+    </aside>
+
+  return (
+    <PagesContext.Provider value={pages}>
+    <div className="app">
+      {sidebar}
       <main>
         {error && <p className="error" role="alert">{error}</p>}
-        {view === 'study' ? (
+        {view === 'home' ? (
+          <Landing
+            onStart={() => create(null)}
+            onPractice={practise}
+            onNotes={notes.some((note) => !note.deletedAt && !note.kind) ? () => go('notes') : undefined}
+          />
+        ) : view === 'study' ? (
           <StudyView
             todos={notes.filter((note) => !note.deletedAt && note.kind === 'database-row' && note.databaseId === tasksDatabase()?.id)}
-            onOpenPipelines={() => setView('pipelines')}
+            onOpenPipelines={() => go('pipelines')}
             onUpdate={update}
             onAddTodo={(title) => addTodos([{ title }])}
-            onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); setView('notes') } }}
+            onOpenTasks={() => { const tasks = tasksDatabase(); if (tasks) { setActiveId(tasks.id); go('notes') } }}
           />
         ) : view === 'pipelines' ? (
           <>
@@ -680,6 +738,7 @@ export default function App() {
                     {pipelines.map((item) => <option key={item.id} value={item.id}>{item.name || 'Untitled pipeline'}</option>)}
                   </select>
                 </label>
+
                 {activePipeline && (
                   <label>
                     Name
@@ -700,7 +759,7 @@ export default function App() {
                 focusedCardId={focusedPipelineCard}
                 onChange={(next) => updatePipelineData(activePipeline.id, () => next)}
                 onRunCard={(cardId) => { void runPipelineCard(cardId, activePipeline.id) }}
-                onOpenNote={(noteId) => { setActiveId(noteId); setView('notes') }}
+                onOpenNote={(noteId) => { setActiveId(noteId); go('notes') }}
               />
             )}
           </>
@@ -746,7 +805,7 @@ export default function App() {
       {confirming && active && (
         <div className="overlay">
           <div className="math-dialog" role="alertdialog" aria-label="Delete note">
-            <p>Delete "{active.title}"? This cannot be undone.</p>
+            <p>Delete \"{active.title}\"? This cannot be undone.</p>
             <button onClick={remove}>Delete</button>{' '}
             <button autoFocus onClick={() => setConfirming(false)}>Cancel</button>
           </div>
@@ -756,10 +815,12 @@ export default function App() {
         <Palette
           notes={notes.filter((note) => !note.deletedAt && note.kind !== 'database-row')}
           search={(q) => services.current?.search.query(q) ?? []}
-          onOpen={(id) => { setActiveId(id); setView('notes') }}
+          onOpen={(id) => { setActiveId(id); go('notes') }}
           onNew={() => create(null)}
           onDelete={() => setConfirming(true)}
           onClose={() => setPalette(false)}
+          onGo={(target) => go(target)}
+          currentView={view}
         />
       )}
       <QuickCapture notes={notes} disabled={!services.current} onSave={saveCapture} />
