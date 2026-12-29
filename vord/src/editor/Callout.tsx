@@ -1,13 +1,18 @@
 import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core'
-import { BookOpen, ChevronDown, CircleHelp, Info, Lightbulb, TriangleAlert } from 'lucide-react'
+import {
+  BadgeCheck, BookMarked, BookOpen, ChevronDown, ChevronUp, ChevronsUpDown, CircleHelp, Info, Landmark, Lightbulb, TriangleAlert,
+} from 'lucide-react'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 
 export const CALLOUTS = {
   note: { Icon: Info, label: 'Note', color: '#3b9eff' },
   tip: { Icon: Lightbulb, label: 'Tip', color: '#2fbf9f' },
   warning: { Icon: TriangleAlert, label: 'Warning', color: '#e6a23c' },
-  example: { Icon: BookOpen, label: 'Example', color: '#2fbf9f' },
   question: { Icon: CircleHelp, label: 'Question', color: '#4cc9f0' },
+  definition: { Icon: BookMarked, label: 'Definition', color: '#6366f1' },
+  theorem: { Icon: Landmark, label: 'Theorem', color: '#2f6fd0' },
+  proof: { Icon: BadgeCheck, label: 'Proof', color: '#22a06b' },
+  example: { Icon: BookOpen, label: 'Example', color: '#a855f7' },
 } as const
 
 export type CalloutType = keyof typeof CALLOUTS
@@ -68,7 +73,7 @@ export function serializeCalloutMarkdown(callout: CalloutMarkdown): string {
   return callout.trailingNewline ? `${markdown}${callout.lineEnding ?? '\n'}` : markdown
 }
 
-export function CalloutView({ node, updateAttributes }: NodeViewProps) {
+export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const type = normalizeCalloutType(node.attrs.type)
   const meta = CALLOUTS[type]
   const Icon = meta.Icon
@@ -79,6 +84,7 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
     <NodeViewWrapper
       className={`callout callout-${type}`}
       data-callout={type}
+      data-open={collapsible ? String(open) : undefined}
       style={{ '--callout-color': meta.color } as React.CSSProperties}
     >
       <div className="callout-header" contentEditable={false}>
@@ -88,18 +94,47 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
             className="callout-toggle"
             aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
             aria-expanded={open}
+            title={open ? 'Collapse' : 'Expand'}
             onClick={() => updateAttributes({ open: !open })}
           >
-            <ChevronDown size={16} aria-hidden="true" />
+            {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </button>
         )}
-        <Icon size={16} className="callout-icon" aria-hidden="true" />
+        <span className="callout-badge" aria-hidden="true"><Icon size={15} /></span>
         <input
           className="callout-title"
           value={node.attrs.title ?? ''}
           placeholder={meta.label}
+          aria-label="Callout title"
           onChange={(e) => updateAttributes({ title: e.target.value })}
         />
+        <button
+          type="button"
+          className={`callout-tool ${collapsible ? 'is-on' : ''}`}
+          title={collapsible ? 'Stop folding' : 'Make collapsible'}
+          aria-label={collapsible ? 'Stop folding this callout' : 'Make this callout collapsible'}
+          aria-pressed={collapsible}
+          onClick={() => updateAttributes({ collapsible: !collapsible, open: true })}
+        >
+          <ChevronsUpDown size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="callout-tool callout-math"
+          title="Insert equation into this callout"
+          aria-label="Insert equation into this callout"
+          onClick={() => {
+            const position = getPos()
+            if (typeof position !== 'number') return
+            const end = position + node.nodeSize - 1
+            editor.chain().focus().insertContentAt(end, {
+              type: 'blockMath',
+              attrs: { latex: '\\placeholder' },
+            }).run()
+          }}
+        >
+          Equation
+        </button>
         <select
           className="callout-select"
           aria-label="Callout type"
@@ -113,7 +148,9 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
           ))}
         </select>
       </div>
-      <NodeViewContent className="callout-content" hidden={collapsible && !open} />
+      <div className="callout-body" data-open={collapsible ? String(open) : 'true'}>
+        <NodeViewContent className="callout-content" />
+      </div>
     </NodeViewWrapper>
   )
 }
@@ -174,19 +211,19 @@ export const Callout = Node.create({
     return {
       setCallout:
         (attrs) =>
-        ({ commands }) =>
-          commands.wrapIn(this.name, attrs),
+          ({ commands }) =>
+            commands.wrapIn(this.name, attrs),
       toggleCallout:
         (attrs) =>
-        ({ commands }) =>
-          commands.toggleWrap(this.name, attrs),
+          ({ commands }) =>
+            commands.toggleWrap(this.name, attrs),
     }
   },
 
   addInputRules() {
     return [
       wrappingInputRule({
-        find: /^>\s*\[!(note|tip|warning|example|question)\]([+-])?\s*(.*)\s$/i,
+        find: /^>\s*\[!(note|tip|warning|question|definition|theorem|proof|example)\]([+-])?\s*(.*)\s$/i,
         type: this.type,
         getAttributes: (match) => ({
           type: normalizeCalloutType(match[1]),

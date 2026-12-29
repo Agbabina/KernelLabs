@@ -22,5 +22,7 @@ test('renders LaTeX delimiters and fenced code blocks', () => {
   expect(html).toContain('katex')
   expect(html).toContain('<pre')
   expect(html).toContain('data-language="python"')
-  expect(html).toContain('print(&quot;hello&quot;)')
+  // Fenced code is highlighted with highlight.js classes.
+  expect(html).toContain('<span class="hljs-built_in">print</span>')
+  expect(html).toContain('<span class="hljs-string">&quot;hello&quot;</span>')
 })

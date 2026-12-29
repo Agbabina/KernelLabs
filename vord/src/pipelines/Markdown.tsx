@@ -1,5 +1,6 @@
 import katex from 'katex'
 import { Fragment, type ReactNode } from 'react'
+import { highlightCode } from './highlight'
 
 const INLINE_PARTS = /(\\\[[\s\S]+?\\\]|\\\([^)]+?\\\)|\$\$[\s\S]+?\$\$|\$[^$\n]+\$|`[^`]+`|\*\*[\s\S]+?\*\*|~~[\s\S]+?~~|\*[^*]+\*)/g
 
@@ -69,8 +70,8 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       while (index < lines.length && !lines[index].startsWith('```')) code.push(lines[index++])
       if (index < lines.length) index++
       blocks.push(
-        <pre key={blocks.length} className="pipeline-code">
-          <code data-language={language || undefined}>{code.join('\n')}</code>
+        <pre key={blocks.length} className="pipeline-code" data-language={language || undefined}>
+          <code data-language={language || undefined} dangerouslySetInnerHTML={{ __html: highlightCode(code.join('\n'), language) }} />
         </pre>,
       )
       continue
@@ -84,6 +85,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       blocks.push(
         <div key={`table-${blocks.length}`} className="pipeline-table-wrap"><table className="pipeline-markdown-table">
           <thead><tr>{headers.map((cell, column) => <th key={`head-${column}`}>{renderInline(cell, `table-${blocks.length}-head-${column}`)}</th>)}</tr></thead>
+          <tbody>{rows.map((row, rowIndex) => <tr key={r`head-${column}`}>{renderInline(cell, `table-${blocks.length}-head-${column}`)}</th>)}</tr></thead>
           <tbody>{rows.map((row, rowIndex) => <tr key={`row-${rowIndex}`}>{headers.map((_, column) => <td key={`cell-${column}`}>{renderInline(row[column] ?? '', `table-${blocks.length}-${rowIndex}-${column}`)}</td>)}</tr>)}</tbody>
         </table></div>,
       )
@@ -119,7 +121,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
               : level === 3 ? <h3>{children}</h3>
                 : level === 4 ? <h4>{children}</h4>
                   : level === 5 ? <h5>{children}</h5>
-                    : <h6>{children}</h6>}
+                    : level === 6 ? <h6>{children}</h6>}
         </Fragment>,
       )
       index++
