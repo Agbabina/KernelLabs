@@ -6,12 +6,6 @@ import { Placeholder } from '@tiptap/extensions'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import haskell from 'highlight.js/lib/languages/haskell'
-import julia from 'highlight.js/lib/languages/julia'
-import latex from 'highlight.js/lib/languages/latex'
-import matlab from 'highlight.js/lib/languages/matlab'
-import 'highlight.js/styles/github-dark.css'
-import { common, createLowlight } from 'lowlight'
 import { CodeBlockView } from './CodeBlockView'
 import { MathShortcuts } from './MathShortcuts'
 import { PageLink } from './PageLink'
@@ -20,13 +14,11 @@ import type { PagesApi } from './pages'
 import { SlashMenu } from './SlashMenu'
 import { Callout } from './Callout'
 import { PipelineResultBlock } from '../pipelines/PipelineResult'
+import { lowlight } from '../pipelines/highlight'
 import { createTaskItem } from './TaskItem'
 import { BlockSelection } from './blocks'
 import { CurrentBlock, Hashtags } from './tags'
 import { ToggleHeading } from './ToggleHeading'
-
-const lowlight = createLowlight(common)
-lowlight.register({ haskell, julia, latex, matlab })
 
 const BRACKET_PAIRS: Record<string, string> = {
   '{': '}',
@@ -149,7 +141,7 @@ export const createExtensions = (editMath: (target: MathTarget) => void, pages: 
     onClick: (node, pos) => editMath({ type: 'blockMath', pos, latex: node.attrs.latex }),
   }),
   TableKit.configure({ table: { resizable: true } }),
-  Placeholder.configure({ placeholder: "Press ↓ for commands, '[[' to link a page" }),
+  Placeholder.configure({ placeholder: "Press ↓ for commands, '[[ ' to link a page".replace('[[ ', '[[') }),
   MathShortcuts,
   SlashMenu,
   // Excalidraw: add your drawing node extension here.
