@@ -1,0 +1,935 @@
+From e4837831a309ba39512e466f90dcdb22f9b216ae Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 11:59:40 +0000
+Subject: [PATCH] vord: all-language highlighting, new callouts, PDF chapters
+ and custom font, drawing fixes
+
+---
+ vord/package.json                    |   1 +
+ vord/src/App.tsx                     |   6 +-
+ vord/src/editor/Callout.tsx          | 150 +++++++++++++++++++--------
+ vord/src/editor/CodeBlockView.tsx    |  86 +++++++++------
+ vord/src/editor/ExcalidrawBlock.ts   |  12 ++-
+ vord/src/editor/calloutInput.test.ts |  23 ++++
+ vord/src/editor/codeTools.ts         |  15 +++
+ vord/src/editor/commands.ts          |   3 +
+ vord/src/editor/languages.test.ts    |  14 +++
+ vord/src/editor/languages.ts         |  61 +++++++++++
+ vord/src/export/ExportNote.tsx       |  19 +++-
+ vord/src/export/book.test.ts         |  18 ++++
+ vord/src/export/book.ts              |  24 +++++
+ vord/src/export/customFont.ts        |  29 ++++++
+ vord/src/export/styles.ts            |   1 +
+ vord/src/main.tsx                    |   1 +
+ vord/src/solutions/pdf.ts            |  32 ++++++
+ vord/src/styles.css                  |  47 +++++----
+ 18 files changed, 442 insertions(+), 100 deletions(-)
+ create mode 100644 vord/src/editor/calloutInput.test.ts
+ create mode 100644 vord/src/editor/languages.test.ts
+ create mode 100644 vord/src/editor/languages.ts
+ create mode 100644 vord/src/export/book.test.ts
+ create mode 100644 vord/src/export/book.ts
+ create mode 100644 vord/src/export/customFont.ts
+
+diff --git a/vord/package.json b/vord/package.json
+index 31eb6a1..ce11a23 100644
+--- a/vord/package.json
++++ b/vord/package.json
+@@ -16,6 +16,7 @@
+     "@codemirror/lang-javascript": "^6.2.5",
+     "@codemirror/lang-python": "^6.2.1",
+     "@codemirror/language": "^6.13.1",
++    "@codemirror/language-data": "^6.5.2",
+     "@codemirror/legacy-modes": "^6.5.5",
+     "@codemirror/lint": "^6.9.8",
+     "@codemirror/state": "^6.7.6",
+diff --git a/vord/src/App.tsx b/vord/src/App.tsx
+index 33d9d0e..1cc5926 100644
+--- a/vord/src/App.tsx
++++ b/vord/src/App.tsx
+@@ -713,6 +713,10 @@ export default function App() {
+     : []
+   const bookPages = bookChildren.filter((note) => !note.kind)
+   const childBooks = bookChildren.filter((note) => note.kind === 'book')
++  // Every page in the book, including those inside its smaller books, in order.
++  const pagesUnder = (id: string): typeof notes => notes
++    .filter((note) => note.parentId === id && !note.deletedAt && note.kind !== 'database' && note.kind !== 'database-row')
++    .flatMap((note) => [...(note.kind ? [] : [note]), ...pagesUnder(note.id)])
+ 
+   // A restrained entrance for the main pane whenever the workspace changes.
+   // Choosing somewhere to go closes the drawer.
+@@ -927,7 +931,7 @@ export default function App() {
+               {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); setView('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
+               <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); setView('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
+             </section>}
+-            <ExportNote title={active.title} content={active.content} />
++            <ExportNote title={active.title} content={active.content} pages={active.kind === 'book' ? pagesUnder(active.id) : undefined} />
+             <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
+           </section>
+         ) : null}
+diff --git a/vord/src/editor/Callout.tsx b/vord/src/editor/Callout.tsx
+index 342a24c..f3bdd2e 100644
+--- a/vord/src/editor/Callout.tsx
++++ b/vord/src/editor/Callout.tsx
+@@ -1,15 +1,33 @@
+-import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core'
+-import { BookOpen, ChevronDown, CircleHelp, Info, Lightbulb, TriangleAlert } from 'lucide-react'
++import { Node, mergeAttributes, InputRule } from '@tiptap/core'
++import { BookOpen, Bug, ChevronDown, CircleCheck, CircleHelp, ClipboardList, Info, Lightbulb, ListTodo, OctagonAlert, Quote, Sigma, Star, TriangleAlert, X } from 'lucide-react'
+ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
+ 
+ export const CALLOUTS = {
+-  note: { Icon: Info, label: 'Note', color: '#3b9eff' },
+-  tip: { Icon: Lightbulb, label: 'Tip', color: '#2fbf9f' },
+-  warning: { Icon: TriangleAlert, label: 'Warning', color: '#e6a23c' },
+-  example: { Icon: BookOpen, label: 'Example', color: '#2fbf9f' },
+-  question: { Icon: CircleHelp, label: 'Question', color: '#4cc9f0' },
++  note: { Icon: Info, label: 'Note', color: '#3b82f6' },
++  abstract: { Icon: ClipboardList, label: 'Summary', color: '#06b6d4' },
++  tip: { Icon: Lightbulb, label: 'Tip', color: '#14b8a6' },
++  important: { Icon: Star, label: 'Important', color: '#8b5cf6' },
++  success: { Icon: CircleCheck, label: 'Success', color: '#22c55e' },
++  question: { Icon: CircleHelp, label: 'Question', color: '#eab308' },
++  warning: { Icon: TriangleAlert, label: 'Warning', color: '#f59e0b' },
++  danger: { Icon: OctagonAlert, label: 'Danger', color: '#ef4444' },
++  bug: { Icon: Bug, label: 'Bug', color: '#ec4899' },
++  example: { Icon: BookOpen, label: 'Example', color: '#6366f1' },
++  todo: { Icon: ListTodo, label: 'To do', color: '#0ea5e9' },
++  quote: { Icon: Quote, label: 'Quote', color: '#8b8b8b' },
+ } as const
+ 
++const ALIASES: Record<string, keyof typeof CALLOUTS> = {
++  info: 'note', summary: 'abstract', tldr: 'abstract', hint: 'tip', check: 'success', done: 'success',
++  help: 'question', faq: 'question', caution: 'warning', attention: 'warning', error: 'danger',
++  failure: 'danger', fail: 'danger', cite: 'quote',
++}
++
++function findCalloutType(type: string): keyof typeof CALLOUTS | null {
++  const name = type.toLowerCase()
++  return Object.hasOwn(CALLOUTS, name) ? name as keyof typeof CALLOUTS : ALIASES[name] ?? null
++}
++
+ export type CalloutType = keyof typeof CALLOUTS
+ 
+ export interface CalloutHeader {
+@@ -26,9 +44,7 @@ export interface CalloutMarkdown extends CalloutHeader {
+ }
+ 
+ export function normalizeCalloutType(type: unknown): CalloutType {
+-  return typeof type === 'string' && Object.hasOwn(CALLOUTS, type.toLowerCase())
+-    ? type.toLowerCase() as CalloutType
+-    : 'note'
++  return (typeof type === 'string' && findCalloutType(type)) || 'note'
+ }
+ 
+ export function parseCalloutHeader(line: string): CalloutHeader | null {
+@@ -68,7 +84,7 @@ export function serializeCalloutMarkdown(callout: CalloutMarkdown): string {
+   return callout.trailingNewline ? `${markdown}${callout.lineEnding ?? '\n'}` : markdown
+ }
+ 
+-export function CalloutView({ node, updateAttributes }: NodeViewProps) {
++export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+   const type = normalizeCalloutType(node.attrs.type)
+   const meta = CALLOUTS[type]
+   const Icon = meta.Icon
+@@ -82,36 +98,73 @@ export function CalloutView({ node, updateAttributes }: NodeViewProps) {
+       style={{ '--callout-color': meta.color } as React.CSSProperties}
+     >
+       <div className="callout-header" contentEditable={false}>
+-        {collapsible && (
+-          <button
+-            type="button"
+-            className="callout-toggle"
+-            aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
+-            aria-expanded={open}
+-            onClick={() => updateAttributes({ open: !open })}
+-          >
+-            <ChevronDown size={16} aria-hidden="true" />
+-          </button>
+-        )}
+-        <Icon size={16} className="callout-icon" aria-hidden="true" />
++        <Icon size={18} className="callout-icon" aria-hidden="true" />
+         <input
+           className="callout-title"
++          aria-label="Callout title"
+           value={node.attrs.title ?? ''}
+           placeholder={meta.label}
+           onChange={(e) => updateAttributes({ title: e.target.value })}
++          onKeyDown={(e) => {
++            const position = getPos()
++            if (e.key !== 'Enter' || e.nativeEvent.isComposing || typeof position !== 'number') return
++            e.preventDefault()
++            if (!open) updateAttributes({ open: true })
++            editor.chain().focus(position + 2).run()
++          }}
+         />
+-        <select
+-          className="callout-select"
+-          aria-label="Callout type"
+-          value={type}
+-          onChange={(e) => updateAttributes({ type: e.target.value })}
++        <div className="callout-actions">
++          <select
++            className="callout-select"
++            aria-label="Callout type"
++            value={type}
++            onChange={(e) => updateAttributes({ type: e.target.value })}
++          >
++            {Object.entries(CALLOUTS).map(([key, val]) => (
++              <option key={key} value={key}>{val.label}</option>
++            ))}
++          </select>
++          <button
++            type="button"
++            className="callout-button"
++            title="Insert equation into this callout"
++            aria-label="Insert equation into this callout"
++            onClick={() => {
++              const position = getPos()
++              if (typeof position !== 'number') return
++              if (!open) updateAttributes({ open: true })
++              editor.chain().focus().insertContentAt(position + node.nodeSize - 1, {
++                type: 'blockMath',
++                attrs: { latex: '\\placeholder' },
++              }).run()
++            }}
++          >
++            <Sigma size={14} aria-hidden="true" />
++          </button>
++          <button
++            type="button"
++            className="callout-button"
++            title="Remove callout, keep text"
++            aria-label="Remove callout, keep text"
++            onClick={() => {
++              const position = getPos()
++              if (typeof position !== 'number') return
++              const current = editor.state.doc.nodeAt(position)
++              if (current) editor.view.dispatch(editor.state.tr.replaceWith(position, position + current.nodeSize, current.content))
++            }}
++          >
++            <X size={14} aria-hidden="true" />
++          </button>
++        </div>
++        <button
++          type="button"
++          className="callout-button callout-toggle"
++          aria-label={`${open || !collapsible ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
++          aria-expanded={open || !collapsible}
++          onClick={() => updateAttributes({ collapsible: true, open: collapsible ? !open : false })}
+         >
+-          {Object.entries(CALLOUTS).map(([key, val]) => (
+-            <option key={key} value={key}>
+-              {val.label}
+-            </option>
+-          ))}
+-        </select>
++          <ChevronDown size={16} aria-hidden="true" />
++        </button>
+       </div>
+       <NodeViewContent className="callout-content" hidden={collapsible && !open} />
+     </NodeViewWrapper>
+@@ -184,16 +237,27 @@ export const Callout = Node.create({
+   },
+ 
+   addInputRules() {
++    const calloutType = this.type
++    // Typing "> " already makes a blockquote, so "[!type] " must work inside one.
+     return [
+-      wrappingInputRule({
+-        find: /^>\s*\[!(note|tip|warning|example|question)\]([+-])?\s*(.*)\s$/i,
+-        type: this.type,
+-        getAttributes: (match) => ({
+-          type: normalizeCalloutType(match[1]),
+-          collapsible: match[2] !== undefined,
+-          open: match[2] !== '-',
+-          title: match[3],
+-        }),
++      new InputRule({
++        find: /^(?:>\s*)?\[!(\w+)\]([+-])?\s$/,
++        handler: ({ state, range, match }) => {
++          const type = findCalloutType(match[1])
++          if (!type) return null
++          const attrs = { type, collapsible: match[2] !== undefined, open: match[2] !== '-' }
++          const $from = state.doc.resolve(range.from)
++          const quoted = $from.depth > 1 && $from.node(-1).type.name === 'blockquote'
++          const quotePosition = quoted ? $from.before(-1) : 0
++          const { tr } = state
++          tr.delete(range.from, range.to)
++          if (quoted) tr.setNodeMarkup(quotePosition, calloutType, attrs)
++          else {
++            const block = tr.doc.resolve(range.from).blockRange()
++            if (!block) return null
++            tr.wrap(block, [{ type: calloutType, attrs }])
++          }
++        },
+       }),
+     ]
+   },
+diff --git a/vord/src/editor/CodeBlockView.tsx b/vord/src/editor/CodeBlockView.tsx
+index 98a1c10..5d3cbb7 100644
+--- a/vord/src/editor/CodeBlockView.tsx
++++ b/vord/src/editor/CodeBlockView.tsx
+@@ -1,17 +1,15 @@
+ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
+ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+-import { javascript } from '@codemirror/lang-javascript'
+-import { python } from '@codemirror/lang-python'
+-import { HighlightStyle, StreamLanguage, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
++import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+ import { linter, lintGutter, type Diagnostic } from '@codemirror/lint'
+ import { Compartment, EditorState, type Extension } from '@codemirror/state'
+ import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
+-import { cpp, csharp, java } from '@codemirror/legacy-modes/mode/clike'
+ import { tags } from '@lezer/highlight'
+ import type { NodeViewRendererProps } from '@tiptap/core'
+ import type { Node as ProsemirrorNode } from '@tiptap/pm/model'
+ import { Selection, TextSelection } from '@tiptap/pm/state'
+-import { codeCompletions, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
++import { codeCompletions, detectCodeLanguage, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
++import { findLanguage, LANGUAGE_OPTIONS } from './languages'
+ 
+ const codeTheme = EditorView.theme({
+   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
+@@ -23,25 +21,21 @@ const codeTheme = EditorView.theme({
+ })
+ 
+ const codeHighlight = HighlightStyle.define([
+-  { tag: tags.keyword, color: 'var(--code-keyword)' },
+-  { tag: tags.string, color: 'var(--code-string)' },
+-  { tag: tags.number, color: 'var(--code-number)' },
++  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier], color: 'var(--code-keyword)' },
++  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.attributeValue], color: 'var(--code-string)' },
++  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.attributeName], color: 'var(--code-number)' },
+   { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
+-  { tag: tags.function(tags.variableName), color: 'var(--accent)' },
+-  { tag: tags.typeName, color: 'var(--code-type)' },
++  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.definition(tags.variableName), tags.labelName, tags.heading], color: 'var(--accent)' },
++  { tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.name)], color: 'var(--code-type)' },
++  { tag: [tags.tagName, tags.propertyName, tags.special(tags.variableName), tags.deleted], color: 'var(--code-name)' },
++  { tag: tags.inserted, color: 'var(--code-string)' },
++  { tag: [tags.meta, tags.operator], color: 'var(--code-meta)' },
++  { tag: tags.link, textDecoration: 'underline' },
++  { tag: tags.strong, fontWeight: 'bold' },
++  { tag: tags.emphasis, fontStyle: 'italic' },
+ ])
+ 
+-function languageSupport(language: string): Extension {
+-  switch (language) {
+-    case 'javascript': return javascript()
+-    case 'typescript': return javascript({ typescript: true })
+-    case 'python': return python()
+-    case 'java': return StreamLanguage.define(java)
+-    case 'cpp': return StreamLanguage.define(cpp)
+-    case 'csharp': return StreamLanguage.define(csharp)
+-    default: return []
+-  }
+-}
++const LINTED = ['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp']
+ 
+ function completionSource(context: CompletionContext, language: string) {
+   const before = context.matchBefore(/[\w#]*/)
+@@ -54,6 +48,7 @@ function completionSource(context: CompletionContext, language: string) {
+ }
+ 
+ function diagnostics(view: EditorView, language: string): Diagnostic[] {
++  if (!LINTED.includes(language)) return []
+   const source = view.state.doc.toString()
+   const found = findDelimiterIssues(source, language).map((issue) => ({
+     ...issue,
+@@ -111,16 +106,14 @@ class CodeMirrorBlockView {
+     this.select.setAttribute('aria-label', 'Code language')
+     this.select.setAttribute('contenteditable', 'false')
+     const options: [string, string][] = [['', 'auto']]
+-    for (const language of [...this.languages()].sort()) {
+-      options.push([language, language === 'cpp' ? 'C++' : language === 'csharp' ? 'C#' : language])
+-    }
++    for (const { id, label } of LANGUAGE_OPTIONS) options.push([id, label])
+     for (const [value, label] of options) {
+       const option = document.createElement('option')
+       option.value = value
+       option.textContent = label
+       this.select.append(option)
+     }
+-    this.select.value = node.attrs.language ?? ''
++    this.select.value = normalizeCodeLanguage(node.attrs.language)
+     this.select.addEventListener('change', () => {
+       this.updateNodeAttributes({ language: this.select.value || null })
+     })
+@@ -138,8 +131,9 @@ class CodeMirrorBlockView {
+           bracketMatching(),
+           closeBrackets(),
+           syntaxHighlighting(codeHighlight, { fallback: true }),
+-          this.languageSlot.of(languageSupport(this.language)),
+-          autocompletion({ override: [(context) => completionSource(context, this.language)] }),
++          this.languageSlot.of([]),
++          EditorState.languageData.of(() => [{ autocomplete: (context: CompletionContext) => completionSource(context, this.language) }]),
++          autocompletion(),
+           linter((currentView) => diagnostics(currentView, this.language), { delay: 250 }),
+           lintGutter(),
+           codeTheme,
+@@ -152,10 +146,41 @@ class CodeMirrorBlockView {
+       }),
+     })
+ 
++    this.applyLanguage()
+     this.dom.append(this.select, this.host)
+     // A handle for tests and debugging.
+     ;(this.dom as HTMLDivElement & { cm?: EditorView }).cm = this.cm
+     this.dom.addEventListener('mousedown', this.onMouseDown, true)
++
++    // A block that was just typed holds the cursor: carry on typing inside it.
++    const { editor, getPos } = props
++    const position = getPos()
++    const cursor = editor.state.selection.from
++    if (typeof position === 'number' && props.view.hasFocus() && cursor > position && cursor < position + node.nodeSize) {
++      requestAnimationFrame(() => this.cm.focus())
++    }
++  }
++
++  private loaded = ''
++
++  /** Load the chosen (or guessed) language only when it is first needed. */
++  private applyLanguage() {
++    this.language = normalizeCodeLanguage(this.props.node.attrs.language)
++      || detectCodeLanguage(this.cm?.state.doc.toString() ?? this.props.node.textContent)
++    const wanted = this.language
++    if (!this.cm || wanted === this.loaded) return
++    this.loaded = wanted
++    const apply = (support: Extension) => {
++      queueMicrotask(() => {
++        if (this.loaded === wanted) this.cm.dispatch({ effects: this.languageSlot.reconfigure(support) })
++      })
++    }
++    const description = findLanguage(wanted)
++    if (description?.support) apply(description.support)
++    else {
++      apply([])
++      void description?.load().then(apply, () => { this.loaded = '' })
++    }
+   }
+ 
+   /** Keep ProseMirror's own mousedown handler away, so the click gives CodeMirror the caret. */
+@@ -265,11 +290,8 @@ class CodeMirrorBlockView {
+       this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: text } })
+     }
+ 
+-    if (normalizeCodeLanguage(node.attrs.language) !== this.language) {
+-      this.language = normalizeCodeLanguage(node.attrs.language)
+-      this.cm.dispatch({ effects: this.languageSlot.reconfigure(languageSupport(this.language)) })
+-      this.select.value = node.attrs.language ?? ''
+-    }
++    this.applyLanguage()
++    this.select.value = normalizeCodeLanguage(node.attrs.language)
+     return true
+   }
+ 
+diff --git a/vord/src/editor/ExcalidrawBlock.ts b/vord/src/editor/ExcalidrawBlock.ts
+index 4c43eb7..4472b9f 100644
+--- a/vord/src/editor/ExcalidrawBlock.ts
++++ b/vord/src/editor/ExcalidrawBlock.ts
+@@ -33,6 +33,7 @@ class ExcalidrawView {
+   private preview: HTMLImageElement
+   private saveTimer: number | undefined
+   private editing = false
++  private pending: string | null = null
+ 
+   constructor(private props: NodeViewRendererProps) {
+     this.dom = document.createElement('div')
+@@ -94,8 +95,9 @@ class ExcalidrawView {
+       initialData: { elements: readScene(node.attrs.scene) as never },
+       onChange: (elements: readonly unknown[]) => {
+         window.clearTimeout(this.saveTimer)
++        this.pending = JSON.stringify(elements)
+         this.saveTimer = window.setTimeout(() => {
+-          this.updateNodeAttributes({ scene: JSON.stringify(elements) })
++          this.flush()
+         }, SAVE_DEBOUNCE)
+       },
+     }))
+@@ -107,6 +109,7 @@ class ExcalidrawView {
+     if (!this.editing) return
+     this.editing = false
+     window.clearTimeout(this.saveTimer)
++    this.flush()
+     this.reactRoot?.unmount()
+     this.reactRoot = null
+     this.dom.querySelector('.excalidraw-bar')?.remove()
+@@ -115,6 +118,13 @@ class ExcalidrawView {
+     void this.refreshPreview()
+   }
+ 
++  private flush() {
++    if (this.pending === null) return
++    const scene = this.pending
++    this.pending = null
++    if (scene !== this.props.node.attrs.scene) this.updateNodeAttributes({ scene })
++  }
++
+   /** Render the current scene as a static SVG image. */
+   private async refreshPreview() {
+     if (this.editing || !this.preview.isConnected) return
+diff --git a/vord/src/editor/calloutInput.test.ts b/vord/src/editor/calloutInput.test.ts
+new file mode 100644
+index 0000000..76990ae
+--- /dev/null
++++ b/vord/src/editor/calloutInput.test.ts
+@@ -0,0 +1,23 @@
++// @vitest-environment jsdom
++import { Editor } from '@tiptap/core'
++import StarterKit from '@tiptap/starter-kit'
++import { expect, test } from 'vitest'
++import { Callout } from './Callout'
++
++function type(editor: Editor, text: string) {
++  for (const char of text) {
++    const { from, to } = editor.state.selection
++    const insert = () => editor.state.tr.insertText(char, from, to)
++    if (!editor.view.someProp('handleTextInput', (handle) => handle(editor.view, from, to, char, insert))) editor.view.dispatch(insert())
++  }
++}
++
++test.each([['> [!tip] ', 'tip'], ['[!caution]- ', 'warning']])('typing %s makes a callout', (input, expected) => {
++  const editor = new Editor({ extensions: [StarterKit, Callout.extend({ addNodeView: null })] })
++  type(editor, `${input}body`)
++  const first = editor.state.doc.firstChild!
++  expect(first.type.name).toBe('callout')
++  expect(first.attrs.type).toBe(expected)
++  expect(first.textContent).toBe('body')
++  editor.destroy()
++})
+diff --git a/vord/src/editor/codeTools.ts b/vord/src/editor/codeTools.ts
+index 8aaedb0..6597514 100644
+--- a/vord/src/editor/codeTools.ts
++++ b/vord/src/editor/codeTools.ts
+@@ -20,9 +20,24 @@ export function normalizeCodeLanguage(language: string | null | undefined): stri
+   if (normalized === 'py') return 'python'
+   if (normalized === 'c' || normalized === 'c++' || normalized === 'cc' || normalized === 'h') return 'cpp'
+   if (normalized === 'cs' || normalized === 'c#') return 'csharp'
++  if (['sh', 'bash', 'zsh'].includes(normalized)) return 'shell'
++  if (normalized === 'c' || normalized === 'c++') return 'cpp'
++  if (normalized === 'cs' || normalized === 'c#') return 'csharp'
+   return normalized
+ }
+ 
++/** A guess for blocks left on "auto"; empty means plain text. */
++export function detectCodeLanguage(source: string): string {
++  const text = source.trim()
++  if (/^(\$\s*)?git\s+[a-z]/m.test(text) || /^(diff --git |@@ -\d)/m.test(text)) return 'git'
++  if (/^(select\s[\s\S]*?\bfrom\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|(create|alter|drop)\s+(table|view|index)\b)/i.test(text)) return 'sql'
++  if (/^<(!doctype|html|div|body)\b/i.test(text)) return 'html'
++  if (/^\s*(def\s+\w+\(|from\s+\w+\s+import\b|print\()/m.test(text)) return 'python'
++  if (/#include\s*[<"]/.test(text)) return 'cpp'
++  if (/\b(const|let|function)\s+\w+|=>/.test(text)) return 'javascript'
++  return ''
++}
++
+ export function codeCompletions(language: string): string[] {
+   return KEYWORDS[normalizeCodeLanguage(language)] ?? []
+ }
+diff --git a/vord/src/editor/commands.ts b/vord/src/editor/commands.ts
+index 4d1094a..f946911 100644
+--- a/vord/src/editor/commands.ts
++++ b/vord/src/editor/commands.ts
+@@ -44,6 +44,9 @@ export const SLASH_COMMANDS: SlashCommand[] = [
+   { title: 'Numbered list', keywords: 'ol', run: (e, r) => at(e, r).toggleOrderedList().run() },
+   { title: 'To-do list', keywords: 'task checklist checkbox todo', run: (e, r) => at(e, r).toggleTaskList().run() },
+   { title: 'Problem', keywords: 'exercise proof hints solution checklist', run: (e, r) => at(e, r).insertContent({ type: 'problem', attrs: { problem: createEmptyProblem() } }).run() },
++  { title: 'Note callout', keywords: 'callout note', run: (e, r) => at(e, r).setCallout({ type: 'note' }).run() },
++  { title: 'Tip callout', keywords: 'callout tip', run: (e, r) => at(e, r).setCallout({ type: 'tip' }).run() },
++  { title: 'Warning callout', keywords: 'callout warning', run: (e, r) => at(e, r).setCallout({ type: 'warning' }).run() },
+   { title: 'Exercise callout', keywords: 'exercise problem', run: (e, r) => at(e, r).setCallout({ type: 'example' }).run() },
+   { title: 'Hint callout', keywords: 'hint exercise', run: (e, r) => at(e, r).setCallout({ type: 'tip' }).run() },
+   { title: 'Quote', keywords: 'blockquote theorem', run: (e, r) => at(e, r).toggleBlockquote().run() },
+diff --git a/vord/src/editor/languages.test.ts b/vord/src/editor/languages.test.ts
+new file mode 100644
+index 0000000..f8ed069
+--- /dev/null
++++ b/vord/src/editor/languages.test.ts
+@@ -0,0 +1,14 @@
++import { expect, test } from 'vitest'
++import { findLanguage, LANGUAGE_OPTIONS } from './languages'
++
++test('every listed language resolves and loads', async () => {
++  for (const { id } of LANGUAGE_OPTIONS) {
++    const found = findLanguage(id)
++    expect(found, id).not.toBeNull()
++    await expect(found!.load(), id).resolves.toBeDefined()
++  }
++})
++
++test.each(['sql', 'git', 'bash', 'html', 'css', 'json', 'yaml', 'haskell', 'julia', 'latex', 'matlab', 'c', 'c++', 'c#', 'kotlin', 'ruby', 'php', 'swift'])('supports %s', (name) => {
++  expect(findLanguage(name)).not.toBeNull()
++})
+diff --git a/vord/src/editor/languages.ts b/vord/src/editor/languages.ts
+new file mode 100644
+index 0000000..623f5ed
+--- /dev/null
++++ b/vord/src/editor/languages.ts
+@@ -0,0 +1,61 @@
++import { javascript } from '@codemirror/lang-javascript'
++import { LanguageDescription, LanguageSupport, StreamLanguage, type StreamParser } from '@codemirror/language'
++import { languages } from '@codemirror/language-data'
++import { normalizeCodeLanguage } from './codeTools'
++
++const GIT_COMMANDS = /^(add|am|apply|bisect|blame|branch|checkout|cherry-pick|clean|clone|commit|config|describe|diff|fetch|grep|init|log|merge|mv|pull|push|rebase|reflog|remote|reset|restore|revert|rm|show|stash|status|submodule|switch|tag|worktree)\b/
++
++/** Git terminal sessions, commit diffs and config files. */
++export const gitParser: StreamParser<{ command: boolean }> = {
++  name: 'git',
++  startState: () => ({ command: false }),
++  token(stream, state) {
++    if (stream.sol()) {
++      state.command = false
++      if (stream.match(/^(diff --git|index |\+\+\+ |--- ).*/)) return 'meta'
++      if (stream.match(/^@@.*?@@/)) return 'meta'
++      if (stream.match(/^\+.*/)) return 'inserted'
++      if (stream.match(/^-.*/)) return 'deleted'
++      if (stream.match(/^\s*\[[^\]]*\]\s*$/)) return 'heading'
++    }
++    if (stream.eatSpace()) return null
++    if (stream.match(/^#.*/)) return 'comment'
++    if (stream.match(/^\$(?=\s)/)) return 'meta'
++    if (stream.match(/^git\b/)) { state.command = true; return 'keyword' }
++    if (state.command && stream.match(GIT_COMMANDS)) { state.command = false; return 'def' }
++    if (stream.match(/^"(\\.|[^"\\])*"?/) || stream.match(/^'[^']*'?/)) return 'string'
++    if (stream.match(/^--?[A-Za-z][\w-]*/)) return 'attribute'
++    if (stream.match(/^(HEAD([~^]\d*)*|origin(\/[\w./-]+)?)/)) return 'variableName.special'
++    if (stream.match(/^[0-9a-f]{7,40}\b/)) return 'number'
++    if (!stream.match(/^[\w./]+/)) stream.next()
++    return null
++  },
++}
++
++const git = LanguageDescription.of({
++  name: 'Git',
++  alias: ['gitconfig', 'gitcommit', 'gitignore'],
++  support: new LanguageSupport(StreamLanguage.define(gitParser)),
++})
++
++// JSX is enabled so React snippets parse under the JavaScript/TypeScript names.
++const jsx = [
++  LanguageDescription.of({ name: 'JavaScript', alias: ['js', 'jsx'], support: javascript({ jsx: true }) }),
++  LanguageDescription.of({ name: 'TypeScript', alias: ['ts', 'tsx'], support: javascript({ typescript: true, jsx: true }) }),
++]
++
++const ALL = [...jsx, git, ...languages.filter((item) => !['JavaScript', 'TypeScript', 'JSX', 'TSX'].includes(item.name))]
++
++// C and C++ share one id, so list them once.
++export const LANGUAGE_OPTIONS = ALL
++  .filter((item) => item.name !== 'C')
++  .map((item) => ({ id: normalizeCodeLanguage(item.name), label: item.name === 'C++' ? 'C / C++' : item.name }))
++  .sort((a, b) => a.label.localeCompare(b.label))
++
++export function findLanguage(language: string): LanguageDescription | null {
++  const id = normalizeCodeLanguage(language)
++  if (!id) return null
++  if (id === 'matlab') return findLanguage('octave')
++  return ALL.find((item) => normalizeCodeLanguage(item.name) === id)
++    ?? LanguageDescription.matchLanguageName(ALL, id, false)
++}
+diff --git a/vord/src/export/ExportNote.tsx b/vord/src/export/ExportNote.tsx
+index 4fb22ca..94cd7fc 100644
+--- a/vord/src/export/ExportNote.tsx
++++ b/vord/src/export/ExportNote.tsx
+@@ -4,9 +4,11 @@ import { makePdf, pdfName } from '../solutions/pdf'
+ import { downloadFile } from '../solutions/share'
+ import { noteToHtml, noteToTex, texDocument } from './note'
+ import { loadLook, lookVars, PDF_LOOKS, saveLook } from './styles'
++import { saveCustomFont, useCustomFont } from './customFont'
++import { chapterBlocks, type Chapter } from './book'
+ import './sheet.css'
+ 
+-export function ExportNote({ title, content }: { title: string; content: JSONContent }) {
++export function ExportNote({ title, content, pages }: { title: string; content: JSONContent; pages?: Chapter[] }) {
+   const [look, setLook] = useState(loadLook)
+   const [busy, setBusy] = useState(false)
+   const [error, setError] = useState('')
+@@ -20,12 +22,17 @@ export function ExportNote({ title, content }: { title: string; content: JSONCon
+     Object.assign(sheet.style, { fontFamily: look.font })
+     sheet.style.setProperty('--pdf-accent', look.accent)
+     sheet.style.setProperty('--pdf-second', look.second)
++    const blocks = chapterBlocks(title, content, pages)
+     // Each top-level block is one piece, so pages break between them.
+-    const pieces = [`<div class="sheet-cover"><small>Vord notes</small><h1></h1></div>`, ...(content.content ?? []).map(noteToHtml)]
++    const pieces = [`<div class="sheet-cover"><small>Vord notes</small><h1></h1></div>`, ...blocks.map(({ node }) => noteToHtml(node))]
+     sheet.innerHTML = pieces.map((piece) => `<div data-pdf-block>${piece}</div>`).join('')
+     sheet.querySelector('h1')!.textContent = title
++    blocks.forEach(({ chapter }, index) => {
++      if (chapter) (sheet.children[index + 1] as HTMLElement).dataset.pdfChapter = 'true'
++    })
+     holder.current!.replaceChildren(sheet)
+     try {
++      await useCustomFont()
+       downloadFile(new File([await makePdf(sheet, look)], pdfName(title), { type: 'application/pdf' }))
+     } catch (e) {
+       setError(`Could not make the PDF: ${e instanceof Error ? e.message : 'try again'}`)
+@@ -34,13 +41,19 @@ export function ExportNote({ title, content }: { title: string; content: JSONCon
+     setBusy(false)
+   }
+ 
+-  const tex = () => downloadFile(new File([texDocument(title, noteToTex(content))], pdfName(title).replace(/pdf$/, 'tex'), { type: 'application/x-tex' }))
++  const tex = () => downloadFile(new File([texDocument(title, noteToTex({ type: 'doc', content: chapterBlocks(title, content, pages).map((b) => b.node) }))], pdfName(title).replace(/pdf$/, 'tex'), { type: 'application/x-tex' }))
+ 
+   return (
+     <div className="export-bar" style={lookVars(look) as React.CSSProperties}>
+       <select aria-label="PDF style" value={look.key} onChange={(e) => { saveLook(e.target.value); setLook(loadLook()) }}>
+         {PDF_LOOKS.map((item) => <option key={item.key} value={item.key}>{item.name} style</option>)}
+       </select>
++      {look.key === 'custom' && (
++        <label>Font file <input type="file" accept=".ttf,.otf,.woff,.woff2" onChange={(e) => {
++          const file = e.target.files?.[0]
++          if (file) saveCustomFont(file).then(() => setError(''), () => setError('That file is not a usable font'))
++        }} /></label>
++      )}
+       <button type="button" disabled={busy} onClick={() => void pdf()}>{busy ? 'Making PDF…' : 'Export PDF'}</button>
+       <button type="button" onClick={tex}>Export TeX</button>
+       {error && <span role="alert" className="error">{error}</span>}
+diff --git a/vord/src/export/book.test.ts b/vord/src/export/book.test.ts
+new file mode 100644
+index 0000000..51710a4
+--- /dev/null
++++ b/vord/src/export/book.test.ts
+@@ -0,0 +1,18 @@
++import { expect, test } from 'vitest'
++import { chapterBlocks } from './book'
++
++const heading = (text: string) => ({ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text }] })
++const paragraph = { type: 'paragraph' }
++
++test('a page has one chapter per level-1 heading, without repeating its title', () => {
++  const blocks = chapterBlocks('Notes', { content: [heading('Notes'), heading('One'), paragraph] })
++  expect(blocks.map((b) => b.chapter)).toEqual([true, false])
++})
++
++test('a book has one chapter per page', () => {
++  const blocks = chapterBlocks('Book', { content: [] }, [
++    { title: 'A', content: { content: [heading('A'), heading('Inside'), paragraph] } },
++    { title: 'B', content: { content: [paragraph] } },
++  ])
++  expect(blocks.filter((b) => b.chapter)).toHaveLength(2)
++})
+diff --git a/vord/src/export/book.ts b/vord/src/export/book.ts
+new file mode 100644
+index 0000000..3efd436
+--- /dev/null
++++ b/vord/src/export/book.ts
+@@ -0,0 +1,24 @@
++import type { JSONContent } from '@tiptap/core'
++
++export interface Chapter { title: string; content: JSONContent }
++
++const isTop = (node: JSONContent) => (node.type === 'heading' || node.type === 'toggleHeading') && Number(node.attrs?.level ?? 1) === 1
++const text = (node: JSONContent): string => node.text ?? (node.content ?? []).map(text).join('')
++
++/**
++ * The blocks to print, marking the headings that open a chapter. A book gets one
++ * chapter per page; a single page gets one per level-1 heading.
++ */
++export function chapterBlocks(title: string, content: JSONContent, pages?: Chapter[]) {
++  // A page's opening heading often repeats its title, which is already printed.
++  const body = (name: string, doc: JSONContent) => (doc.content ?? []).filter((node, index) =>
++    !(index === 0 && isTop(node) && [name, ''].includes(text(node).trim())))
++  if (!pages?.length) return body(title, content).map((node) => ({ node, chapter: isTop(node) }))
++  return [
++    ...body(title, content).map((node) => ({ node, chapter: false })),
++    ...pages.flatMap((page) => [
++      { node: { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: page.title || 'Untitled' }] } as JSONContent, chapter: true },
++      ...body(page.title, page.content).map((node) => ({ node, chapter: false })),
++    ]),
++  ]
++}
+diff --git a/vord/src/export/customFont.ts b/vord/src/export/customFont.ts
+new file mode 100644
+index 0000000..05ebc3e
+--- /dev/null
++++ b/vord/src/export/customFont.ts
+@@ -0,0 +1,29 @@
++import { get, set } from 'idb-keyval'
++
++const KEY = 'vord.customFont'
++const read = (file: Blob) => new Promise<string>((resolve, reject) => {
++  const reader = new FileReader()
++  reader.onload = () => resolve(String(reader.result))
++  reader.onerror = () => reject(reader.error)
++  reader.readAsDataURL(file)
++})
++
++/** Keeps the person's own font file on this device. Throws if it is not a font. */
++export async function saveCustomFont(file: File) {
++  await new FontFace('VordCustom', await file.arrayBuffer()).load()
++  await set(KEY, await read(file))
++  await useCustomFont()
++}
++
++/** Declares the font in a stylesheet, which is where the PDF renderer looks for it. */
++export async function useCustomFont() {
++  const data = await get<string>(KEY)
++  if (!data) return
++  let style = document.getElementById(KEY)
++  if (!style) {
++    style = document.head.appendChild(document.createElement('style'))
++    style.id = KEY
++  }
++  style.textContent = `@font-face { font-family: 'VordCustom'; src: url(${data}); }`
++  await document.fonts.load("16px 'VordCustom'")
++}
+diff --git a/vord/src/export/styles.ts b/vord/src/export/styles.ts
+index 02a33f7..951b07c 100644
+--- a/vord/src/export/styles.ts
++++ b/vord/src/export/styles.ts
+@@ -4,6 +4,7 @@ export const PDF_LOOKS = [
+   { key: 'sketch', name: 'Sketch', accent: '#1e1e1e', second: '#c2560a', paper: '#fffbf0', font: "'Excalifont', cursive" },
+   { key: 'book', name: 'Book', accent: '#1f4e3d', second: '#8a3b12', paper: '#fbfaf6', font: "Georgia, 'Times New Roman', serif" },
+   { key: 'code', name: 'Code', accent: '#0f766e', second: '#1769d1', paper: '#f3faf9', font: "'JetBrains Mono', monospace" },
++  { key: 'custom', name: 'My font', accent: '#1f4e3d', second: '#8a3b12', paper: '#ffffff', font: "'VordCustom', Georgia, serif" },
+ ] as const
+ 
+ export type PdfLook = (typeof PDF_LOOKS)[number]
+diff --git a/vord/src/main.tsx b/vord/src/main.tsx
+index 9f17cf1..ffb14e0 100644
+--- a/vord/src/main.tsx
++++ b/vord/src/main.tsx
+@@ -1,3 +1,4 @@
++import '@excalidraw/excalidraw/index.css'
+ import './fonts.css'
+ import { createRoot } from 'react-dom/client'
+ import App from './App'
+diff --git a/vord/src/solutions/pdf.ts b/vord/src/solutions/pdf.ts
+index 39bcf11..6722f65 100644
+--- a/vord/src/solutions/pdf.ts
++++ b/vord/src/solutions/pdf.ts
+@@ -44,7 +44,19 @@ export async function makePdf(sheet: HTMLElement, look: PdfLook): Promise<Blob>
+   paper()
+   let y = top
+ 
++  // With chapters, a contents list follows the cover and each chapter starts a page.
++  const chapters = blocks.filter((block) => block.dataset.pdfChapter)
++  const perPage = 24
++  const found: number[] = []
++
+   for (const [index, block] of blocks.entries()) {
++    if (index === 1 && chapters.length) {
++      for (let i = 0; i < Math.ceil(chapters.length / perPage); i++) newPage()
++    }
++    if (block.dataset.pdfChapter) {
++      newPage()
++      found.push(pdf.getNumberOfPages())
++    }
+     const canvas = await toCanvas(block, { pixelRatio: 2, fontEmbedCSS })
+     if (!canvas.width || !canvas.height) continue
+     const height = block.offsetHeight * scale
+@@ -68,6 +80,26 @@ export async function makePdf(sheet: HTMLElement, look: PdfLook): Promise<Blob>
+     }
+   }
+ 
++  const rowHeight = (bottom - top) / perPage
++  for (const [index, chapter] of chapters.entries()) {
++    const row = document.createElement('div')
++    row.style.cssText = 'display:flex;justify-content:space-between;gap:16px;padding:4px 0;white-space:nowrap;overflow:hidden'
++    const name = document.createElement('span')
++    name.style.cssText = 'overflow:hidden;text-overflow:ellipsis'
++    name.textContent = `${index + 1}. ${chapter.textContent}`
++    const number = document.createElement('span')
++    number.textContent = String(found[index])
++    row.append(name, number)
++    sheet.append(row)
++    const canvas = await toCanvas(row, { pixelRatio: 2, fontEmbedCSS })
++    const height = Math.min(rowHeight, row.offsetHeight * scale)
++    row.remove()
++    const y = top + (index % perPage) * rowHeight
++    pdf.setPage(2 + Math.floor(index / perPage))
++    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, y, width, height, undefined, 'FAST')
++    pdf.link(margin, y, width, height, { pageNumber: found[index] })
++  }
++
+   const pages = pdf.getNumberOfPages()
+   for (let page = 1; page <= pages; page++) {
+     pdf.setPage(page)
+diff --git a/vord/src/styles.css b/vord/src/styles.css
+index 1bbf09c..adeea75 100644
+--- a/vord/src/styles.css
++++ b/vord/src/styles.css
+@@ -14,6 +14,8 @@
+   --code-string: light-dark(#26733d, #98c379);
+   --code-number: light-dark(#986801, #d19a66);
+   --code-type: light-dark(#2f6fd0, #95bfa9);
++  --code-name: light-dark(#b3343f, #e06c75);
++  --code-meta: light-dark(#5a6472, #abb2bf);
+ 
+   /* Design tokens: one radius scale, one control height, two shadow levels. */
+   --radius-1: 6px;
+@@ -613,27 +615,14 @@ main { overflow: auto; scroll-behavior: smooth; }
+ /* Callouts and problem blocks */
+ .tiptap .callout {
+   margin: 1em 0;
+-  padding: 10px 12px;
+-  border: 1px solid color-mix(in srgb, var(--callout-color) 35%, var(--line));
+-  border-left: 3px solid var(--callout-color);
++  padding: 10px 14px;
++  border: 1px solid color-mix(in srgb, var(--callout-color) 28%, var(--line));
++  border-left: 4px solid var(--callout-color);
+   border-radius: 8px;
+-  background: color-mix(in srgb, var(--callout-color) 7%, var(--bg));
++  background: color-mix(in srgb, var(--callout-color) 9%, var(--bg));
+ }
+-.callout-header { display: flex; align-items: center; gap: 7px; }
+-.callout-icon { flex: none; color: var(--callout-color); vertical-align: -3px; }
+-.callout-toggle {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  padding: 2px;
+-  color: var(--muted);
+-  background: transparent;
+-  border: 0;
+-  border-radius: 4px;
+-  cursor: pointer;
+-}
+-.callout-toggle:hover { color: var(--text); background: var(--hover); }
+-.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
++.callout-header { display: flex; align-items: center; gap: 8px; }
++.callout-icon { flex: none; color: var(--callout-color); }
+ .callout-title {
+   min-width: 0;
+   flex: 1;
+@@ -641,17 +630,35 @@ main { overflow: auto; scroll-behavior: smooth; }
+   border: 1px solid transparent;
+   border-radius: 4px;
+   background: transparent;
++  color: color-mix(in srgb, var(--callout-color) 65%, var(--text));
+   font-weight: 650;
+ }
++.callout-title::placeholder { color: inherit; }
+ .callout-title:hover, .callout-title:focus { border-color: var(--line); outline: none; }
++.callout-actions { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--t-fast) ease; }
++.callout:hover .callout-actions, .callout-actions:focus-within { opacity: 1; }
++@media (hover: none) { .callout-actions { opacity: 1; } }
+ .callout-select {
+   max-width: 125px;
+-  padding: 3px 6px;
++  padding: 2px 6px;
+   border: 1px solid var(--line);
+   border-radius: 5px;
+   background: var(--bg);
+   font-size: 12px;
+ }
++.callout-button {
++  display: inline-flex;
++  padding: 4px;
++  color: var(--muted);
++  background: transparent;
++  border: 0;
++  border-radius: 4px;
++  cursor: pointer;
++}
++.callout-button:hover { color: var(--text); background: var(--hover); }
++.callout-toggle svg { transition: transform var(--t-fast) ease; }
++.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
++
+ .callout-content { display: block; margin-top: 6px; }
+ .callout-content > :last-child { margin-bottom: 0; }
+ .problem-block { margin: 1.25em 0; }
+-- 
+2.43.0
+

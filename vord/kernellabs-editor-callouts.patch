@@ -1,0 +1,1221 @@
+From 1bdf19bf7029da194cae95e782d6a8b20205092a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 11:38:07 +0000
+Subject: [PATCH] Highlight all code languages incl. SQL and Git; improve
+ callouts; fix code block typing bugs
+
+---
+ kernellabs/package-lock.json               | 415 +++++++++++++++++++++
+ kernellabs/package.json                    |   1 +
+ kernellabs/src/editor/Callout.tsx          | 163 +++++---
+ kernellabs/src/editor/CodeBlockView.tsx    | 107 +++---
+ kernellabs/src/editor/calloutInput.test.ts |  23 ++
+ kernellabs/src/editor/codeTools.test.ts    |  10 +
+ kernellabs/src/editor/codeTools.ts         |   7 +
+ kernellabs/src/editor/commands.ts          |   5 +
+ kernellabs/src/editor/languages.test.ts    |  14 +
+ kernellabs/src/editor/languages.ts         |  61 +++
+ kernellabs/src/styles.css                  |  58 ++-
+ 11 files changed, 728 insertions(+), 136 deletions(-)
+ create mode 100644 kernellabs/src/editor/calloutInput.test.ts
+ create mode 100644 kernellabs/src/editor/languages.test.ts
+ create mode 100644 kernellabs/src/editor/languages.ts
+
+diff --git a/kernellabs/package-lock.json b/kernellabs/package-lock.json
+index eb54198..c9937a8 100644
+--- a/kernellabs/package-lock.json
++++ b/kernellabs/package-lock.json
+@@ -13,6 +13,7 @@
+         "@codemirror/lang-javascript": "^6.2.5",
+         "@codemirror/lang-python": "^6.2.1",
+         "@codemirror/language": "^6.13.1",
++        "@codemirror/language-data": "^6.5.2",
+         "@codemirror/legacy-modes": "^6.5.5",
+         "@codemirror/lint": "^6.9.8",
+         "@codemirror/state": "^6.7.6",
+@@ -133,6 +134,83 @@
+         "@lezer/common": "^1.1.0"
+       }
+     },
++    "node_modules/@codemirror/lang-angular": {
++      "version": "0.1.4",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-angular/-/lang-angular-0.1.4.tgz",
++      "integrity": "sha512-oap+gsltb/fzdlTQWD6BFF4bSLKcDnlxDsLdePiJpCVNKWXSTAbiiQeYI3UmES+BLAdkmIC1WjyztC1pi/bX4g==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/lang-javascript": "^6.1.2",
++        "@codemirror/language": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.3.3"
++      }
++    },
++    "node_modules/@codemirror/lang-cpp": {
++      "version": "6.0.3",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-cpp/-/lang-cpp-6.0.3.tgz",
++      "integrity": "sha512-URM26M3vunFFn9/sm6rzqrBzDgfWuDixp85uTY49wKudToc2jTHUrKIGGKs+QWND+YLofNNZpxcNGRynFJfvgA==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/language": "^6.0.0",
++        "@lezer/cpp": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-css": {
++      "version": "6.3.1",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-css/-/lang-css-6.3.1.tgz",
++      "integrity": "sha512-kr5fwBGiGtmz6l0LSJIbno9QrifNMUusivHbnA1H6Dmqy4HZFte3UAICix1VuKo0lMPKQr2rqB+0BkKi/S3Ejg==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.0.2",
++        "@lezer/css": "^1.1.7"
++      }
++    },
++    "node_modules/@codemirror/lang-go": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-go/-/lang-go-6.0.1.tgz",
++      "integrity": "sha512-7fNvbyNylvqCphW9HD6WFnRpcDjr+KXX/FgqXy5H5ZS0eC5edDljukm/yNgYkwTsgp2busdod50AOTIy6Jikfg==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/language": "^6.6.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.0.0",
++        "@lezer/go": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-html": {
++      "version": "6.4.12",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-html/-/lang-html-6.4.12.tgz",
++      "integrity": "sha512-pw2ReWKUqSkbvh76RAT4NYxiogRu+PWkR2ukAwO9uOgrm8uipkzjtKKtNpyeAQwHOqxEeSvAXZ6vr3AfyB9y/w==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/lang-css": "^6.0.0",
++        "@codemirror/lang-javascript": "^6.0.0",
++        "@codemirror/language": "^6.4.0",
++        "@codemirror/state": "^6.0.0",
++        "@codemirror/view": "^6.17.0",
++        "@lezer/common": "^1.0.0",
++        "@lezer/css": "^1.1.0",
++        "@lezer/html": "^1.3.12"
++      }
++    },
++    "node_modules/@codemirror/lang-java": {
++      "version": "6.0.3",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-java/-/lang-java-6.0.3.tgz",
++      "integrity": "sha512-/+/Y132y1aq2p/u09Ddzq7E4DrJ3XKppEgqoltk5mYxq7YnVEkqDEAC/62tPoWSivoMiUkkbVi7RwdnwvCOwGg==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/language": "^6.0.0",
++        "@lezer/java": "^1.0.0"
++      }
++    },
+     "node_modules/@codemirror/lang-javascript": {
+       "version": "6.2.5",
+       "resolved": "https://registry.npmjs.org/@codemirror/lang-javascript/-/lang-javascript-6.2.5.tgz",
+@@ -148,6 +226,89 @@
+         "@lezer/javascript": "^1.0.0"
+       }
+     },
++    "node_modules/@codemirror/lang-jinja": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-jinja/-/lang-jinja-6.0.1.tgz",
++      "integrity": "sha512-P5kyHLObzjtbGj16h+hyvZTxJhSjBEeSx4wMjbnAf3b0uwTy2+F0zGjMZL4PQOm/mh2eGZ5xUDVZXgwP783Nsw==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@codemirror/view": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.2.0",
++        "@lezer/lr": "^1.4.0"
++      }
++    },
++    "node_modules/@codemirror/lang-json": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-json/-/lang-json-6.0.2.tgz",
++      "integrity": "sha512-x2OtO+AvwEHrEwR0FyyPtfDUiloG3rnVTSZV1W8UteaLL8/MajQd8DpvUb2YVzC+/T18aSDv0H9mu+xw0EStoQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/language": "^6.0.0",
++        "@lezer/json": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-less": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-less/-/lang-less-6.0.2.tgz",
++      "integrity": "sha512-EYdQTG22V+KUUk8Qq582g7FMnCZeEHsyuOJisHRft/mQ+ZSZ2w51NupvDUHiqtsOy7It5cHLPGfHQLpMh9bqpQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-css": "^6.2.0",
++        "@codemirror/language": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-liquid": {
++      "version": "6.3.4",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-liquid/-/lang-liquid-6.3.4.tgz",
++      "integrity": "sha512-oERd/wioD2l/leIvLok7FOGApEvvx4Rht4PQ80HHgwPG1A6Qv0zUJo1lvx3TeL1hG5Q0EcAIFYE2dR96EGmZkA==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@codemirror/view": "^6.0.0",
++        "@lezer/common": "^1.0.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.3.1"
++      }
++    },
++    "node_modules/@codemirror/lang-markdown": {
++      "version": "6.5.3",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-markdown/-/lang-markdown-6.5.3.tgz",
++      "integrity": "sha512-gNfFYi5jS6JkWD5kLW3cXB3g2uMYec9wzjYurMLDHeB0P2Ppc/Qe8UtDv7EBR5BzPQbkaW3/50+7qLtS//1Pqw==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.7.1",
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/language": "^6.3.0",
++        "@codemirror/state": "^6.0.0",
++        "@codemirror/view": "^6.0.0",
++        "@lezer/common": "^1.2.1",
++        "@lezer/markdown": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-php": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-php/-/lang-php-6.0.2.tgz",
++      "integrity": "sha512-ZKy2v1n8Fc8oEXj0Th0PUMXzQJ0AIR6TaZU+PbDHExFwdu+guzOA4jmCHS1Nz4vbFezwD7LyBdDnddSJeScMCA==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.0.0",
++        "@lezer/php": "^1.0.0"
++      }
++    },
+     "node_modules/@codemirror/lang-python": {
+       "version": "6.2.1",
+       "resolved": "https://registry.npmjs.org/@codemirror/lang-python/-/lang-python-6.2.1.tgz",
+@@ -161,6 +322,98 @@
+         "@lezer/python": "^1.1.4"
+       }
+     },
++    "node_modules/@codemirror/lang-rust": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-rust/-/lang-rust-6.0.2.tgz",
++      "integrity": "sha512-EZaGjCUegtiU7kSMvOfEZpaCReowEf3yNidYu7+vfuGTm9ow4mthAparY5hisJqOHmJowVH3Upu+eJlUji6qqA==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/language": "^6.0.0",
++        "@lezer/rust": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-sass": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-sass/-/lang-sass-6.0.2.tgz",
++      "integrity": "sha512-l/bdzIABvnTo1nzdY6U+kPAC51czYQcOErfzQ9zSm9D8GmNPD0WTW8st/CJwBTPLO8jlrbyvlSEcN20dc4iL0Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-css": "^6.2.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.0.2",
++        "@lezer/sass": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-sql": {
++      "version": "6.10.0",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-sql/-/lang-sql-6.10.0.tgz",
++      "integrity": "sha512-6ayPkEd/yRw0XKBx5uAiToSgGECo/GY2NoJIHXIIQh1EVwLuKoU8BP/qK0qH5NLXAbtJRLuT73hx7P9X34iO4w==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-vue": {
++      "version": "0.1.3",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-vue/-/lang-vue-0.1.3.tgz",
++      "integrity": "sha512-QSKdtYTDRhEHCfo5zOShzxCmqKJvgGrZwDQSdbvCRJ5pRLWBS7pD/8e/tH44aVQT6FKm0t6RVNoSUWHOI5vNug==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/lang-javascript": "^6.1.2",
++        "@codemirror/language": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.3.1"
++      }
++    },
++    "node_modules/@codemirror/lang-wast": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-wast/-/lang-wast-6.0.2.tgz",
++      "integrity": "sha512-Imi2KTpVGm7TKuUkqyJ5NRmeFWF7aMpNiwHnLQe0x9kmrxElndyH0K6H/gXtWwY6UshMRAhpENsgfpSwsgmC6Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/language": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-xml": {
++      "version": "6.1.0",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-xml/-/lang-xml-6.1.0.tgz",
++      "integrity": "sha512-3z0blhicHLfwi2UgkZYRPioSgVTo9PV5GP5ducFH6FaHy0IAJRg+ixj5gTR1gnT/glAIC8xv4w2VL1LoZfs+Jg==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/language": "^6.4.0",
++        "@codemirror/state": "^6.0.0",
++        "@codemirror/view": "^6.0.0",
++        "@lezer/common": "^1.0.0",
++        "@lezer/xml": "^1.0.0"
++      }
++    },
++    "node_modules/@codemirror/lang-yaml": {
++      "version": "6.1.4",
++      "resolved": "https://registry.npmjs.org/@codemirror/lang-yaml/-/lang-yaml-6.1.4.tgz",
++      "integrity": "sha512-JbApYqMivIa6ZwP8kCqqAU70QVehZqypbf8wpsdFh1GpPjEdJD54plnduHpd4SgsTdrWoTo2xJdCS1BpE6yBxw==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/autocomplete": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/state": "^6.0.0",
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.2.0",
++        "@lezer/lr": "^1.0.0",
++        "@lezer/yaml": "^1.1.0"
++      }
++    },
+     "node_modules/@codemirror/language": {
+       "version": "6.13.1",
+       "resolved": "https://registry.npmjs.org/@codemirror/language/-/language-6.13.1.tgz",
+@@ -176,6 +429,37 @@
+         "style-mod": "^4.0.0"
+       }
+     },
++    "node_modules/@codemirror/language-data": {
++      "version": "6.5.2",
++      "resolved": "https://registry.npmjs.org/@codemirror/language-data/-/language-data-6.5.2.tgz",
++      "integrity": "sha512-CPkWBKrNS8stYbEU5kwBwTf3JB1kghlbh4FSAwzGW2TEscdeHHH4FGysREW86Mqnj3Qn09s0/6Ea/TutmoTobg==",
++      "license": "MIT",
++      "dependencies": {
++        "@codemirror/lang-angular": "^0.1.0",
++        "@codemirror/lang-cpp": "^6.0.0",
++        "@codemirror/lang-css": "^6.0.0",
++        "@codemirror/lang-go": "^6.0.0",
++        "@codemirror/lang-html": "^6.0.0",
++        "@codemirror/lang-java": "^6.0.0",
++        "@codemirror/lang-javascript": "^6.0.0",
++        "@codemirror/lang-jinja": "^6.0.0",
++        "@codemirror/lang-json": "^6.0.0",
++        "@codemirror/lang-less": "^6.0.0",
++        "@codemirror/lang-liquid": "^6.0.0",
++        "@codemirror/lang-markdown": "^6.0.0",
++        "@codemirror/lang-php": "^6.0.0",
++        "@codemirror/lang-python": "^6.0.0",
++        "@codemirror/lang-rust": "^6.0.0",
++        "@codemirror/lang-sass": "^6.0.0",
++        "@codemirror/lang-sql": "^6.0.0",
++        "@codemirror/lang-vue": "^0.1.1",
++        "@codemirror/lang-wast": "^6.0.0",
++        "@codemirror/lang-xml": "^6.0.0",
++        "@codemirror/lang-yaml": "^6.0.0",
++        "@codemirror/language": "^6.0.0",
++        "@codemirror/legacy-modes": "^6.4.0"
++      }
++    },
+     "node_modules/@codemirror/legacy-modes": {
+       "version": "6.5.5",
+       "resolved": "https://registry.npmjs.org/@codemirror/legacy-modes/-/legacy-modes-6.5.5.tgz",
+@@ -397,6 +681,39 @@
+       "integrity": "sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==",
+       "license": "MIT"
+     },
++    "node_modules/@lezer/cpp": {
++      "version": "1.1.6",
++      "resolved": "https://registry.npmjs.org/@lezer/cpp/-/cpp-1.1.6.tgz",
++      "integrity": "sha512-vh9gWWJOXFVY8HBHK3Twzq8MgwG2iN4GSyzBP9sCGTe37P15x2R14VaBQk0VA0ezTRN1KHYBBsHhvpGZ2Xy/pA==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/css": {
++      "version": "1.3.9",
++      "resolved": "https://registry.npmjs.org/@lezer/css/-/css-1.3.9.tgz",
++      "integrity": "sha512-ZmzgvTOBdJWGIsY/ItAfN7UW8DV802oZG+jeG6E508SwEzz5YhuAajptpWPICvIyqYAD2+VjMdOS40GgGkyEOQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.3.0"
++      }
++    },
++    "node_modules/@lezer/go": {
++      "version": "1.0.3",
++      "resolved": "https://registry.npmjs.org/@lezer/go/-/go-1.0.3.tgz",
++      "integrity": "sha512-7AyEJnfruE+WE1oqnU7EmQai9i1IjcdjfZpC3dX3pjJ1N5oLG6kqp7wk2phsdt3TRFmLPl97mdYXq+DGYl2IVg==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.3.0"
++      }
++    },
+     "node_modules/@lezer/highlight": {
+       "version": "1.2.5",
+       "resolved": "https://registry.npmjs.org/@lezer/highlight/-/highlight-1.2.5.tgz",
+@@ -406,6 +723,28 @@
+         "@lezer/common": "^1.3.0"
+       }
+     },
++    "node_modules/@lezer/html": {
++      "version": "1.3.14",
++      "resolved": "https://registry.npmjs.org/@lezer/html/-/html-1.3.14.tgz",
++      "integrity": "sha512-eX9cwtLgt4q+C+M0ILnAf83PWkoF4OWijkk7sJmmnHhG/hZNKi4CHS1Fsk2xrvL3LkpaBokNuK7awwyL/Hc6kA==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/java": {
++      "version": "1.2.4",
++      "resolved": "https://registry.npmjs.org/@lezer/java/-/java-1.2.4.tgz",
++      "integrity": "sha512-fzq1gtpgUQG6s+VxTUexrGPyJqCC2zFF348P6NsvUH2p16IB7VpZAll4zRoYzjQR1Paf+HZQwYxYcs71Pdj3bg==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
+     "node_modules/@lezer/javascript": {
+       "version": "1.5.8",
+       "resolved": "https://registry.npmjs.org/@lezer/javascript/-/javascript-1.5.8.tgz",
+@@ -417,6 +756,17 @@
+         "@lezer/lr": "^1.3.0"
+       }
+     },
++    "node_modules/@lezer/json": {
++      "version": "1.0.3",
++      "resolved": "https://registry.npmjs.org/@lezer/json/-/json-1.0.3.tgz",
++      "integrity": "sha512-BP9KzdF9Y35PDpv04r0VeSTKDeox5vVr3efE7eBbx3r4s3oNLfunchejZhjArmeieBH+nVOpgIiBJpEAv8ilqQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
+     "node_modules/@lezer/lr": {
+       "version": "1.4.14",
+       "resolved": "https://registry.npmjs.org/@lezer/lr/-/lr-1.4.14.tgz",
+@@ -426,6 +776,27 @@
+         "@lezer/common": "^1.0.0"
+       }
+     },
++    "node_modules/@lezer/markdown": {
++      "version": "1.8.3",
++      "resolved": "https://registry.npmjs.org/@lezer/markdown/-/markdown-1.8.3.tgz",
++      "integrity": "sha512-rI5BN6IpWmigtUPwvWvFck8/nptMhyYshEKCnyponMu8B+lBlt1d9rMbwHm4ejS+wd1fwd6P7hgAWZirfZ1lYg==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.5.0",
++        "@lezer/highlight": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/php": {
++      "version": "1.0.6",
++      "resolved": "https://registry.npmjs.org/@lezer/php/-/php-1.0.6.tgz",
++      "integrity": "sha512-QJ2xNXPmsm/Z3IpThq8fnJrEIVpxhsIoj6GZBW0JYEd/l9zxpJZW216X4fzqQY4vgpdGIumypvI4uQjd4tnYtw==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.1.0"
++      }
++    },
+     "node_modules/@lezer/python": {
+       "version": "1.1.22",
+       "resolved": "https://registry.npmjs.org/@lezer/python/-/python-1.1.22.tgz",
+@@ -437,6 +808,50 @@
+         "@lezer/lr": "^1.0.0"
+       }
+     },
++    "node_modules/@lezer/rust": {
++      "version": "1.0.3",
++      "resolved": "https://registry.npmjs.org/@lezer/rust/-/rust-1.0.3.tgz",
++      "integrity": "sha512-XxErOjZzQ7yJt1agUT4fu9qQvESZ3acgoxpPaPTPOiUx+duCjaVAtZGFIgphkHxlN05djdVAIOy/wItShMEjqQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/sass": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@lezer/sass/-/sass-1.1.0.tgz",
++      "integrity": "sha512-3mMGdCTUZ/84ArHOuXWQr37pnf7f+Nw9ycPUeKX+wu19b7pSMcZGLbaXwvD2APMBDOGxPmpK/O6S1v1EvLoqgQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/xml": {
++      "version": "1.0.7",
++      "resolved": "https://registry.npmjs.org/@lezer/xml/-/xml-1.0.7.tgz",
++      "integrity": "sha512-hsbTCF0KaRBCdr51nZckW0LWyuv5tD9gvW1wHYHfesCsp7OCR7Y48Vs+tAKW8E2fKU+LcCBoI9eziZkLwOH72w==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.0.0"
++      }
++    },
++    "node_modules/@lezer/yaml": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@lezer/yaml/-/yaml-1.1.0.tgz",
++      "integrity": "sha512-BQYEPmT/2aOJM5mJ0dwDmGp33CyQb9XBAEh389zSnsvO/4WgPx1HGNqz5ZwP8hYkZaDNf757XyHIjAf2gUu49w==",
++      "license": "MIT",
++      "dependencies": {
++        "@lezer/common": "^1.2.0",
++        "@lezer/highlight": "^1.0.0",
++        "@lezer/lr": "^1.4.0"
++      }
++    },
+     "node_modules/@marijn/find-cluster-break": {
+       "version": "1.0.4",
+       "resolved": "https://registry.npmjs.org/@marijn/find-cluster-break/-/find-cluster-break-1.0.4.tgz",
+diff --git a/kernellabs/package.json b/kernellabs/package.json
+index 3137361..23261be 100644
+--- a/kernellabs/package.json
++++ b/kernellabs/package.json
+@@ -16,6 +16,7 @@
+     "@codemirror/lang-javascript": "^6.2.5",
+     "@codemirror/lang-python": "^6.2.1",
+     "@codemirror/language": "^6.13.1",
++    "@codemirror/language-data": "^6.5.2",
+     "@codemirror/legacy-modes": "^6.5.5",
+     "@codemirror/lint": "^6.9.8",
+     "@codemirror/state": "^6.7.6",
+diff --git a/kernellabs/src/editor/Callout.tsx b/kernellabs/src/editor/Callout.tsx
+index fd80b06..f3bdd2e 100644
+--- a/kernellabs/src/editor/Callout.tsx
++++ b/kernellabs/src/editor/Callout.tsx
+@@ -1,15 +1,33 @@
+-import { Node, mergeAttributes, wrappingInputRule } from '@tiptap/core'
+-import { BookOpen, ChevronDown, CircleHelp, Info, Lightbulb, TriangleAlert } from 'lucide-react'
++import { Node, mergeAttributes, InputRule } from '@tiptap/core'
++import { BookOpen, Bug, ChevronDown, CircleCheck, CircleHelp, ClipboardList, Info, Lightbulb, ListTodo, OctagonAlert, Quote, Sigma, Star, TriangleAlert, X } from 'lucide-react'
+ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
+ 
+ export const CALLOUTS = {
+-  note: { Icon: Info, label: 'Note', color: '#3b9eff' },
+-  tip: { Icon: Lightbulb, label: 'Tip', color: '#2fbf9f' },
+-  warning: { Icon: TriangleAlert, label: 'Warning', color: '#e6a23c' },
+-  example: { Icon: BookOpen, label: 'Example', color: '#2fbf9f' },
+-  question: { Icon: CircleHelp, label: 'Question', color: '#4cc9f0' },
++  note: { Icon: Info, label: 'Note', color: '#3b82f6' },
++  abstract: { Icon: ClipboardList, label: 'Summary', color: '#06b6d4' },
++  tip: { Icon: Lightbulb, label: 'Tip', color: '#14b8a6' },
++  important: { Icon: Star, label: 'Important', color: '#8b5cf6' },
++  success: { Icon: CircleCheck, label: 'Success', color: '#22c55e' },
++  question: { Icon: CircleHelp, label: 'Question', color: '#eab308' },
++  warning: { Icon: TriangleAlert, label: 'Warning', color: '#f59e0b' },
++  danger: { Icon: OctagonAlert, label: 'Danger', color: '#ef4444' },
++  bug: { Icon: Bug, label: 'Bug', color: '#ec4899' },
++  example: { Icon: BookOpen, label: 'Example', color: '#6366f1' },
++  todo: { Icon: ListTodo, label: 'To do', color: '#0ea5e9' },
++  quote: { Icon: Quote, label: 'Quote', color: '#8b8b8b' },
+ } as const
+ 
++const ALIASES: Record<string, keyof typeof CALLOUTS> = {
++  info: 'note', summary: 'abstract', tldr: 'abstract', hint: 'tip', check: 'success', done: 'success',
++  help: 'question', faq: 'question', caution: 'warning', attention: 'warning', error: 'danger',
++  failure: 'danger', fail: 'danger', cite: 'quote',
++}
++
++function findCalloutType(type: string): keyof typeof CALLOUTS | null {
++  const name = type.toLowerCase()
++  return Object.hasOwn(CALLOUTS, name) ? name as keyof typeof CALLOUTS : ALIASES[name] ?? null
++}
++
+ export type CalloutType = keyof typeof CALLOUTS
+ 
+ export interface CalloutHeader {
+@@ -26,9 +44,7 @@ export interface CalloutMarkdown extends CalloutHeader {
+ }
+ 
+ export function normalizeCalloutType(type: unknown): CalloutType {
+-  return typeof type === 'string' && Object.hasOwn(CALLOUTS, type.toLowerCase())
+-    ? type.toLowerCase() as CalloutType
+-    : 'note'
++  return (typeof type === 'string' && findCalloutType(type)) || 'note'
+ }
+ 
+ export function parseCalloutHeader(line: string): CalloutHeader | null {
+@@ -82,53 +98,73 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
+       style={{ '--callout-color': meta.color } as React.CSSProperties}
+     >
+       <div className="callout-header" contentEditable={false}>
+-        {collapsible && (
++        <Icon size={18} className="callout-icon" aria-hidden="true" />
++        <input
++          className="callout-title"
++          aria-label="Callout title"
++          value={node.attrs.title ?? ''}
++          placeholder={meta.label}
++          onChange={(e) => updateAttributes({ title: e.target.value })}
++          onKeyDown={(e) => {
++            const position = getPos()
++            if (e.key !== 'Enter' || e.nativeEvent.isComposing || typeof position !== 'number') return
++            e.preventDefault()
++            if (!open) updateAttributes({ open: true })
++            editor.chain().focus(position + 2).run()
++          }}
++        />
++        <div className="callout-actions">
++          <select
++            className="callout-select"
++            aria-label="Callout type"
++            value={type}
++            onChange={(e) => updateAttributes({ type: e.target.value })}
++          >
++            {Object.entries(CALLOUTS).map(([key, val]) => (
++              <option key={key} value={key}>{val.label}</option>
++            ))}
++          </select>
+           <button
+             type="button"
+-            className="callout-toggle"
+-            aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
+-            aria-expanded={open}
+-            onClick={() => updateAttributes({ open: !open })}
++            className="callout-button"
++            title="Insert equation into this callout"
++            aria-label="Insert equation into this callout"
++            onClick={() => {
++              const position = getPos()
++              if (typeof position !== 'number') return
++              if (!open) updateAttributes({ open: true })
++              editor.chain().focus().insertContentAt(position + node.nodeSize - 1, {
++                type: 'blockMath',
++                attrs: { latex: '\\placeholder' },
++              }).run()
++            }}
+           >
+-            <ChevronDown size={16} aria-hidden="true" />
++            <Sigma size={14} aria-hidden="true" />
+           </button>
+-        )}
+-        <Icon size={16} className="callout-icon" aria-hidden="true" />
++          <button
++            type="button"
++            className="callout-button"
++            title="Remove callout, keep text"
++            aria-label="Remove callout, keep text"
++            onClick={() => {
++              const position = getPos()
++              if (typeof position !== 'number') return
++              const current = editor.state.doc.nodeAt(position)
++              if (current) editor.view.dispatch(editor.state.tr.replaceWith(position, position + current.nodeSize, current.content))
++            }}
++          >
++            <X size={14} aria-hidden="true" />
++          </button>
++        </div>
+         <button
+           type="button"
+-          className="callout-math"
+-          title="Insert equation into this callout"
+-          aria-label="Insert equation into this callout"
+-          onClick={() => {
+-            const position = getPos()
+-            if (typeof position !== 'number') return
+-            const end = position + node.nodeSize - 1
+-            editor.chain().focus().insertContentAt(end, {
+-              type: 'blockMath',
+-              attrs: { latex: '\\placeholder' },
+-            }).run()
+-          }}
++          className="callout-button callout-toggle"
++          aria-label={`${open || !collapsible ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
++          aria-expanded={open || !collapsible}
++          onClick={() => updateAttributes({ collapsible: true, open: collapsible ? !open : false })}
+         >
+-          + Equation
++          <ChevronDown size={16} aria-hidden="true" />
+         </button>
+-        <input
+-          className="callout-title"
+-          value={node.attrs.title ?? ''}
+-          placeholder={meta.label}
+-          onChange={(e) => updateAttributes({ title: e.target.value })}
+-        />
+-        <select
+-          className="callout-select"
+-          aria-label="Callout type"
+-          value={type}
+-          onChange={(e) => updateAttributes({ type: e.target.value })}
+-        >
+-          {Object.entries(CALLOUTS).map(([key, val]) => (
+-            <option key={key} value={key}>
+-              {val.label}
+-            </option>
+-          ))}
+-        </select>
+       </div>
+       <NodeViewContent className="callout-content" hidden={collapsible && !open} />
+     </NodeViewWrapper>
+@@ -201,16 +237,27 @@ export const Callout = Node.create({
+   },
+ 
+   addInputRules() {
++    const calloutType = this.type
++    // Typing "> " already makes a blockquote, so "[!type] " must work inside one.
+     return [
+-      wrappingInputRule({
+-        find: /^>\s*\[!(note|tip|warning|example|question)\]([+-])?\s*(.*)\s$/i,
+-        type: this.type,
+-        getAttributes: (match) => ({
+-          type: normalizeCalloutType(match[1]),
+-          collapsible: match[2] !== undefined,
+-          open: match[2] !== '-',
+-          title: match[3],
+-        }),
++      new InputRule({
++        find: /^(?:>\s*)?\[!(\w+)\]([+-])?\s$/,
++        handler: ({ state, range, match }) => {
++          const type = findCalloutType(match[1])
++          if (!type) return null
++          const attrs = { type, collapsible: match[2] !== undefined, open: match[2] !== '-' }
++          const $from = state.doc.resolve(range.from)
++          const quoted = $from.depth > 1 && $from.node(-1).type.name === 'blockquote'
++          const quotePosition = quoted ? $from.before(-1) : 0
++          const { tr } = state
++          tr.delete(range.from, range.to)
++          if (quoted) tr.setNodeMarkup(quotePosition, calloutType, attrs)
++          else {
++            const block = tr.doc.resolve(range.from).blockRange()
++            if (!block) return null
++            tr.wrap(block, [{ type: calloutType, attrs }])
++          }
++        },
+       }),
+     ]
+   },
+diff --git a/kernellabs/src/editor/CodeBlockView.tsx b/kernellabs/src/editor/CodeBlockView.tsx
+index f0d18d0..34090f2 100644
+--- a/kernellabs/src/editor/CodeBlockView.tsx
++++ b/kernellabs/src/editor/CodeBlockView.tsx
+@@ -1,20 +1,18 @@
+ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext } from '@codemirror/autocomplete'
+ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+-import { javascript } from '@codemirror/lang-javascript'
+-import { python } from '@codemirror/lang-python'
+ import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+ import { linter, lintGutter, type Diagnostic } from '@codemirror/lint'
+-import { Compartment, EditorState, type Extension } from '@codemirror/state'
++import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
+ import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
+-import { StreamLanguage } from '@codemirror/language'
+-import { cpp, csharp, java } from '@codemirror/legacy-modes/mode/clike'
+-import { go } from '@codemirror/legacy-modes/mode/go'
+-import { rust } from '@codemirror/legacy-modes/mode/rust'
+ import { tags } from '@lezer/highlight'
+ import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
+ import { TextSelection } from '@tiptap/pm/state'
+ import { useEffect, useRef } from 'react'
+ import { codeCompletions, detectCodeLanguage, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
++import { findLanguage, LANGUAGE_OPTIONS } from './languages'
++
++/** Marks CodeMirror changes that came from the Tiptap document. */
++const External = Annotation.define<boolean>()
+ 
+ const codeTheme = EditorView.theme({
+   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
+@@ -26,31 +24,25 @@ const codeTheme = EditorView.theme({
+ })
+ 
+ const codeHighlight = HighlightStyle.define([
+-  { tag: tags.keyword, color: 'var(--code-keyword)' },
+-  { tag: tags.string, color: 'var(--code-string)' },
+-  { tag: tags.number, color: 'var(--code-number)' },
++  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier], color: 'var(--code-keyword)' },
++  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.attributeValue], color: 'var(--code-string)' },
++  { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.attributeName], color: 'var(--code-number)' },
+   { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
+-  { tag: tags.function(tags.variableName), color: 'var(--accent)' },
+-  { tag: tags.typeName, color: 'var(--code-type)' },
++  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.definition(tags.variableName), tags.labelName, tags.heading], color: 'var(--accent)' },
++  { tag: [tags.typeName, tags.className, tags.namespace, tags.standard(tags.name)], color: 'var(--code-type)' },
++  { tag: [tags.tagName, tags.propertyName, tags.special(tags.variableName), tags.deleted], color: 'var(--code-name)' },
++  { tag: tags.inserted, color: 'var(--code-string)' },
++  { tag: [tags.meta, tags.operator], color: 'var(--code-meta)' },
++  { tag: tags.link, textDecoration: 'underline' },
++  { tag: tags.strong, fontWeight: 'bold' },
++  { tag: tags.emphasis, fontStyle: 'italic' },
+ ])
+ 
+-function languageSupport(language: string, source = ''): Extension {
+-  const selected = language || detectCodeLanguage(source)
+-  const parser: Extension = (() => {
+-    switch (selected) {
+-      case 'javascript': return javascript()
+-      case 'typescript': return javascript({ typescript: true })
+-      case 'python': return python()
+-      case 'java': return StreamLanguage.define(java)
+-      case 'cpp': return StreamLanguage.define(cpp)
+-      case 'csharp': return StreamLanguage.define(csharp)
+-      case 'go': return StreamLanguage.define(go)
+-      case 'rust': return StreamLanguage.define(rust)
+-      default: return javascript()
+-    }
+-  })()
+-  const indentation = selected === 'go' ? '\t' : ' '.repeat(selected === 'python' || selected === 'rust' ? 4 : 2)
+-  return [parser, indentUnit.of(indentation)]
++const LINTED = ['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp', 'go', 'rust']
++
++function indentation(language: string) {
++  const size = ['python', 'rust', 'java', 'csharp', 'kotlin', 'php', 'swift'].includes(language) ? 4 : 2
++  return indentUnit.of(language === 'go' ? '\t' : ' '.repeat(size))
+ }
+ 
+ function completionSource(context: CompletionContext, language: string) {
+@@ -64,6 +56,7 @@ function completionSource(context: CompletionContext, language: string) {
+ }
+ 
+ function diagnostics(view: EditorView, language: string): Diagnostic[] {
++  if (!LINTED.includes(language)) return []
+   const source = view.state.doc.toString()
+   const found = findDelimiterIssues(source, language).map((issue) => ({
+     ...issue,
+@@ -91,14 +84,14 @@ function diagnostics(view: EditorView, language: string): Diagnostic[] {
+   return [...unique.values()]
+ }
+ 
+-export function CodeBlockView({ node, updateAttributes, extension, editor, getPos }: NodeViewProps) {
++export function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+   const host = useRef<HTMLDivElement>(null)
+   const view = useRef<EditorView | null>(null)
+   const language = useRef(normalizeCodeLanguage(node.attrs.language))
+   const languageSlot = useRef(new Compartment())
+   const code: string = node.textContent
+   language.current = normalizeCodeLanguage(node.attrs.language) || detectCodeLanguage(code)
+-  const languages: string[] = extension.options.lowlight.listLanguages()
++  const activeLanguage = language.current
+ 
+   useEffect(() => {
+     if (!host.current) return
+@@ -115,13 +108,15 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
+           bracketMatching(),
+           closeBrackets(),
+           syntaxHighlighting(codeHighlight, { fallback: true }),
+-          languageSlot.current.of(languageSupport(language.current, code)),
+-          autocompletion({ override: [(context) => completionSource(context, language.current)] }),
++          languageSlot.current.of([]),
++          EditorState.languageData.of(() => [{ autocomplete: (context: CompletionContext) => completionSource(context, language.current) }]),
++          autocompletion(),
+           linter((currentView) => diagnostics(currentView, language.current), { delay: 250 }),
+           lintGutter(),
+           codeTheme,
+-          keymap.of([...completionKeymap, ...closeBracketsKeymap, indentWithTab, ...historyKeymap, ...defaultKeymap]),
++          keymap.of([{ key: 'Mod-Enter', run: () => editor.chain().exitCode().focus().run() }, ...completionKeymap, ...closeBracketsKeymap, indentWithTab, ...historyKeymap, ...defaultKeymap]),
+           EditorView.updateListener.of((update) => {
++            if (update.transactions.some((transaction) => transaction.annotation(External))) return
+             if (!update.docChanged && !update.selectionSet) return
+             const position = getPos()
+             if (typeof position !== 'number') return
+@@ -154,6 +149,15 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
+     })
+     view.current = codeView
+ 
++    // A block that was just created holds the cursor: move typing into CodeMirror.
++    const created = getPos()
++    const { from: cursor } = editor.state.selection
++    let focusFrame = 0
++    if (typeof created === 'number' && editor.view.hasFocus() && cursor > created && cursor < created + node.nodeSize) {
++      codeView.dispatch({ selection: { anchor: Math.min(cursor - created - 1, codeView.state.doc.length) } })
++      focusFrame = requestAnimationFrame(() => codeView.focus())
++    }
++
+     const syncSelection = () => {
+       const position = getPos()
+       if (typeof position !== 'number') return
+@@ -173,6 +177,7 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
+ 
+     editor.on('selectionUpdate', syncSelection)
+     return () => {
++      cancelAnimationFrame(focusFrame)
+       editor.off('selectionUpdate', syncSelection)
+       codeView.destroy()
+       view.current = null
+@@ -184,33 +189,39 @@ export function CodeBlockView({ node, updateAttributes, extension, editor, getPo
+     if (!codeView || codeView.state.doc.toString() === code) return
+     codeView.dispatch({
+       changes: { from: 0, to: codeView.state.doc.length, insert: code },
++      annotations: External.of(true),
+     })
+   }, [code])
+ 
+   useEffect(() => {
+-    view.current?.dispatch({
+-      effects: languageSlot.current.reconfigure(languageSupport(language.current, code)),
+-    })
+-  }, [node.attrs.language, code])
++    let stale = false
++    const apply = (support: Extension) => {
++      if (stale) return
++      view.current?.dispatch({ effects: languageSlot.current.reconfigure([support, indentation(activeLanguage)]) })
++    }
++    const description = findLanguage(activeLanguage)
++    if (description?.support) apply(description.support)
++    else {
++      apply([])
++      description?.load().then(apply, (error) => console.error(`Could not load ${description.name} highlighting`, error))
++    }
++    return () => { stale = true }
++  }, [activeLanguage])
+ 
+   return (
+     <NodeViewWrapper className="code-block">
+       <select
+         contentEditable={false}
+         aria-label="Code language"
+-        value={node.attrs.language ?? ''}
++        value={normalizeCodeLanguage(node.attrs.language)}
+         onChange={(event) => updateAttributes({ language: event.target.value || null })}
+       >
+-        <option value="">auto</option>
+-        {['javascript', 'typescript', 'python', 'java', 'cpp', 'csharp', 'go', 'rust']
+-          .filter((item) => languages.includes(item))
+-          .map((item) => (
+-            <option key={item} value={item}>
+-              {item === 'cpp' ? 'C++' : item === 'csharp' ? 'C#' : item}
+-            </option>
+-          ))}
++        <option value="">auto ({findLanguage(activeLanguage)?.name ?? activeLanguage})</option>
++        {LANGUAGE_OPTIONS.map(({ id, label }) => (
++          <option key={id} value={id}>{label}</option>
++        ))}
+       </select>
+-      <div ref={host} className="code-editor" />
++      <div ref={host} className="code-editor" contentEditable={false} />
+     </NodeViewWrapper>
+   )
+ }
+diff --git a/kernellabs/src/editor/calloutInput.test.ts b/kernellabs/src/editor/calloutInput.test.ts
+new file mode 100644
+index 0000000..76990ae
+--- /dev/null
++++ b/kernellabs/src/editor/calloutInput.test.ts
+@@ -0,0 +1,23 @@
++// @vitest-environment jsdom
++import { Editor } from '@tiptap/core'
++import StarterKit from '@tiptap/starter-kit'
++import { expect, test } from 'vitest'
++import { Callout } from './Callout'
++
++function type(editor: Editor, text: string) {
++  for (const char of text) {
++    const { from, to } = editor.state.selection
++    const insert = () => editor.state.tr.insertText(char, from, to)
++    if (!editor.view.someProp('handleTextInput', (handle) => handle(editor.view, from, to, char, insert))) editor.view.dispatch(insert())
++  }
++}
++
++test.each([['> [!tip] ', 'tip'], ['[!caution]- ', 'warning']])('typing %s makes a callout', (input, expected) => {
++  const editor = new Editor({ extensions: [StarterKit, Callout.extend({ addNodeView: null })] })
++  type(editor, `${input}body`)
++  const first = editor.state.doc.firstChild!
++  expect(first.type.name).toBe('callout')
++  expect(first.attrs.type).toBe(expected)
++  expect(first.textContent).toBe('body')
++  editor.destroy()
++})
+diff --git a/kernellabs/src/editor/codeTools.test.ts b/kernellabs/src/editor/codeTools.test.ts
+index 69bfdcf..0acdc71 100644
+--- a/kernellabs/src/editor/codeTools.test.ts
++++ b/kernellabs/src/editor/codeTools.test.ts
+@@ -52,3 +52,13 @@ test('uses JavaScript as a safe default for empty or ambiguous code', () => {
+   expect(detectCodeLanguage('')).toBe('javascript')
+   expect(detectCodeLanguage('value = 42')).toBe('javascript')
+ })
++
++test.each([
++  ['SELECT id, name\nFROM users;', 'sql'],
++  ['create table notes (id int)', 'sql'],
++  ['git commit -m "fix"', 'git'],
++  ['diff --git a/x b/x', 'git'],
++  ['{"a": 1}', 'json'],
++])('detects %s as %s', (source, expected) => {
++  expect(detectCodeLanguage(source)).toBe(expected)
++})
+diff --git a/kernellabs/src/editor/codeTools.ts b/kernellabs/src/editor/codeTools.ts
+index 521d99b..8594d9b 100644
+--- a/kernellabs/src/editor/codeTools.ts
++++ b/kernellabs/src/editor/codeTools.ts
+@@ -5,6 +5,7 @@ export interface CodeIssue {
+ }
+ 
+ const KEYWORDS: Record<string, string[]> = {
++  git: ['git', 'add', 'branch', 'checkout', 'cherry-pick', 'clone', 'commit', 'diff', 'fetch', 'init', 'log', 'merge', 'pull', 'push', 'rebase', 'remote', 'reset', 'restore', 'revert', 'stash', 'status', 'switch', 'tag'],
+   javascript: ['async', 'await', 'class', 'const', 'else', 'export', 'false', 'for', 'function', 'if', 'import', 'let', 'new', 'null', 'return', 'this', 'throw', 'true', 'try', 'var', 'while', 'console', 'console.log', 'Promise', 'JSON'],
+   typescript: ['async', 'await', 'class', 'const', 'else', 'export', 'false', 'for', 'function', 'if', 'import', 'interface', 'let', 'new', 'null', 'return', 'this', 'throw', 'true', 'type', 'try', 'var', 'while', 'console', 'console.log', 'Promise', 'JSON'],
+   java: ['boolean', 'break', 'class', 'else', 'false', 'for', 'if', 'import', 'int', 'interface', 'new', 'null', 'package', 'private', 'public', 'return', 'static', 'String', 'this', 'true', 'void', 'while', 'System', 'System.out.println'],
+@@ -23,6 +24,7 @@ export function normalizeCodeLanguage(language: string | null | undefined): stri
+   if (normalized === 'c' || normalized === 'c++' || normalized === 'cc' || normalized === 'h') return 'cpp'
+   if (normalized === 'cs' || normalized === 'c#') return 'csharp'
+   if (normalized === 'rs') return 'rust'
++  if (normalized === 'sh' || normalized === 'bash' || normalized === 'zsh') return 'shell'
+   return normalized
+ }
+ 
+@@ -104,6 +106,11 @@ export function findDelimiterIssues(source: string, language: string): CodeIssue
+ export function detectCodeLanguage(source: string): string {
+   const text = source.trim()
+   if (!text) return 'javascript'
++  if (/^(\$\s*)?git\s+[a-z]/m.test(text) || /^(diff --git |@@ -\d)/m.test(text)) return 'git'
++  if (/^(select\s[\s\S]*?\bfrom\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|(create|alter|drop)\s+(or\s+replace\s+)?(table|view|index|database)\b|with\s+\w+\s+as\s*\()/i.test(text)) return 'sql'
++  if (/^#!.*\b(ba|z)?sh\b/.test(text)) return 'shell'
++  if (/^<(!doctype html|html|div|head|body)\b/i.test(text)) return 'html'
++  if (/^[\[{]\s*["\[{]/.test(text)) { try { JSON.parse(text); return 'json' } catch { /* not JSON */ } }
+   if (/^\s*package\s+\w+/m.test(text) || /\bfunc\s+(?:\([^)]*\)\s*)?\w+\s*\(/.test(text) || /\b(?:fmt\.Println|go\s+func)\b/.test(text)) return 'go'
+   if (/^\s*(?:use\s+[\w:]+|fn\s+main\s*\(|pub\s+(?:fn|struct|enum)|let\s+mut\s+)/m.test(text) || /\b(?:println!|eprintln!|impl\s+\w+|trait\s+\w+)\b/.test(text)) return 'rust'
+   if (/^\s*(from\s+\w+\s+import|import\s+\w+|def\s+\w+\s*\(|class\s+\w+\s*[:(]|print\s*\()/m.test(text) || /\bself\s*\./.test(text)) return 'python'
+diff --git a/kernellabs/src/editor/commands.ts b/kernellabs/src/editor/commands.ts
+index 2e3dd31..7b0a1e9 100644
+--- a/kernellabs/src/editor/commands.ts
++++ b/kernellabs/src/editor/commands.ts
+@@ -40,6 +40,11 @@ export const SLASH_COMMANDS: SlashCommand[] = [
+   { title: 'Numbered list', keywords: 'ol', run: (e, r) => at(e, r).toggleOrderedList().run() },
+   { title: 'To-do list', keywords: 'task checklist checkbox todo', run: (e, r) => at(e, r).toggleTaskList().run() },
+   { title: 'Problem', keywords: 'exercise proof hints solution checklist', run: (e, r) => at(e, r).insertContent({ type: 'problem', attrs: { problem: createEmptyProblem() } }).run() },
++  { title: 'Note callout', keywords: 'callout note', run: (e, r) => at(e, r).setCallout({ type: 'note' }).run() },
++  { title: 'Tip callout', keywords: 'callout tip', run: (e, r) => at(e, r).setCallout({ type: 'tip' }).run() },
++  { title: 'Important callout', keywords: 'callout important', run: (e, r) => at(e, r).setCallout({ type: 'important' }).run() },
++  { title: 'Warning callout', keywords: 'callout warning', run: (e, r) => at(e, r).setCallout({ type: 'warning' }).run() },
++  { title: 'Danger callout', keywords: 'callout danger', run: (e, r) => at(e, r).setCallout({ type: 'danger' }).run() },
+   { title: 'Exercise callout', keywords: 'exercise problem', run: (e, r) => at(e, r).setCallout({ type: 'example' }).run() },
+   { title: 'Hint callout', keywords: 'hint exercise', run: (e, r) => at(e, r).setCallout({ type: 'tip' }).run() },
+   { title: 'Quote', keywords: 'blockquote theorem', run: (e, r) => at(e, r).toggleBlockquote().run() },
+diff --git a/kernellabs/src/editor/languages.test.ts b/kernellabs/src/editor/languages.test.ts
+new file mode 100644
+index 0000000..f8ed069
+--- /dev/null
++++ b/kernellabs/src/editor/languages.test.ts
+@@ -0,0 +1,14 @@
++import { expect, test } from 'vitest'
++import { findLanguage, LANGUAGE_OPTIONS } from './languages'
++
++test('every listed language resolves and loads', async () => {
++  for (const { id } of LANGUAGE_OPTIONS) {
++    const found = findLanguage(id)
++    expect(found, id).not.toBeNull()
++    await expect(found!.load(), id).resolves.toBeDefined()
++  }
++})
++
++test.each(['sql', 'git', 'bash', 'html', 'css', 'json', 'yaml', 'haskell', 'julia', 'latex', 'matlab', 'c', 'c++', 'c#', 'kotlin', 'ruby', 'php', 'swift'])('supports %s', (name) => {
++  expect(findLanguage(name)).not.toBeNull()
++})
+diff --git a/kernellabs/src/editor/languages.ts b/kernellabs/src/editor/languages.ts
+new file mode 100644
+index 0000000..623f5ed
+--- /dev/null
++++ b/kernellabs/src/editor/languages.ts
+@@ -0,0 +1,61 @@
++import { javascript } from '@codemirror/lang-javascript'
++import { LanguageDescription, LanguageSupport, StreamLanguage, type StreamParser } from '@codemirror/language'
++import { languages } from '@codemirror/language-data'
++import { normalizeCodeLanguage } from './codeTools'
++
++const GIT_COMMANDS = /^(add|am|apply|bisect|blame|branch|checkout|cherry-pick|clean|clone|commit|config|describe|diff|fetch|grep|init|log|merge|mv|pull|push|rebase|reflog|remote|reset|restore|revert|rm|show|stash|status|submodule|switch|tag|worktree)\b/
++
++/** Git terminal sessions, commit diffs and config files. */
++export const gitParser: StreamParser<{ command: boolean }> = {
++  name: 'git',
++  startState: () => ({ command: false }),
++  token(stream, state) {
++    if (stream.sol()) {
++      state.command = false
++      if (stream.match(/^(diff --git|index |\+\+\+ |--- ).*/)) return 'meta'
++      if (stream.match(/^@@.*?@@/)) return 'meta'
++      if (stream.match(/^\+.*/)) return 'inserted'
++      if (stream.match(/^-.*/)) return 'deleted'
++      if (stream.match(/^\s*\[[^\]]*\]\s*$/)) return 'heading'
++    }
++    if (stream.eatSpace()) return null
++    if (stream.match(/^#.*/)) return 'comment'
++    if (stream.match(/^\$(?=\s)/)) return 'meta'
++    if (stream.match(/^git\b/)) { state.command = true; return 'keyword' }
++    if (state.command && stream.match(GIT_COMMANDS)) { state.command = false; return 'def' }
++    if (stream.match(/^"(\\.|[^"\\])*"?/) || stream.match(/^'[^']*'?/)) return 'string'
++    if (stream.match(/^--?[A-Za-z][\w-]*/)) return 'attribute'
++    if (stream.match(/^(HEAD([~^]\d*)*|origin(\/[\w./-]+)?)/)) return 'variableName.special'
++    if (stream.match(/^[0-9a-f]{7,40}\b/)) return 'number'
++    if (!stream.match(/^[\w./]+/)) stream.next()
++    return null
++  },
++}
++
++const git = LanguageDescription.of({
++  name: 'Git',
++  alias: ['gitconfig', 'gitcommit', 'gitignore'],
++  support: new LanguageSupport(StreamLanguage.define(gitParser)),
++})
++
++// JSX is enabled so React snippets parse under the JavaScript/TypeScript names.
++const jsx = [
++  LanguageDescription.of({ name: 'JavaScript', alias: ['js', 'jsx'], support: javascript({ jsx: true }) }),
++  LanguageDescription.of({ name: 'TypeScript', alias: ['ts', 'tsx'], support: javascript({ typescript: true, jsx: true }) }),
++]
++
++const ALL = [...jsx, git, ...languages.filter((item) => !['JavaScript', 'TypeScript', 'JSX', 'TSX'].includes(item.name))]
++
++// C and C++ share one id, so list them once.
++export const LANGUAGE_OPTIONS = ALL
++  .filter((item) => item.name !== 'C')
++  .map((item) => ({ id: normalizeCodeLanguage(item.name), label: item.name === 'C++' ? 'C / C++' : item.name }))
++  .sort((a, b) => a.label.localeCompare(b.label))
++
++export function findLanguage(language: string): LanguageDescription | null {
++  const id = normalizeCodeLanguage(language)
++  if (!id) return null
++  if (id === 'matlab') return findLanguage('octave')
++  return ALL.find((item) => normalizeCodeLanguage(item.name) === id)
++    ?? LanguageDescription.matchLanguageName(ALL, id, false)
++}
+diff --git a/kernellabs/src/styles.css b/kernellabs/src/styles.css
+index 3558129..79e6a15 100644
+--- a/kernellabs/src/styles.css
++++ b/kernellabs/src/styles.css
+@@ -10,7 +10,9 @@
+   --code-keyword: light-dark(#8b3bb0, #c678dd);
+   --code-string: light-dark(#26733d, #98c379);
+   --code-number: light-dark(#986801, #d19a66);
+-  --code-type: light-dark(#2f6fd0, #61afef);
++  --code-type: light-dark(#0f7285, #56b6c2);
++  --code-name: light-dark(#b3343f, #e06c75);
++  --code-meta: light-dark(#5a6472, #abb2bf);
+   
+   /* Animation timing tokens */
+   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+@@ -610,27 +612,14 @@ main { overflow: auto; scroll-behavior: smooth; }
+ /* Callouts and problem blocks */
+ .tiptap .callout {
+   margin: 1em 0;
+-  padding: 10px 12px;
+-  border: 1px solid color-mix(in srgb, var(--callout-color) 35%, var(--line));
+-  border-left: 3px solid var(--callout-color);
++  padding: 10px 14px;
++  border: 1px solid color-mix(in srgb, var(--callout-color) 28%, var(--line));
++  border-left: 4px solid var(--callout-color);
+   border-radius: 8px;
+-  background: color-mix(in srgb, var(--callout-color) 7%, var(--bg));
++  background: color-mix(in srgb, var(--callout-color) 9%, var(--bg));
+ }
+-.callout-header { display: flex; align-items: center; gap: 7px; }
+-.callout-icon { flex: none; color: var(--callout-color); vertical-align: -3px; }
+-.callout-toggle {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  padding: 2px;
+-  color: var(--muted);
+-  background: transparent;
+-  border: 0;
+-  border-radius: 4px;
+-  cursor: pointer;
+-}
+-.callout-toggle:hover { color: var(--text); background: var(--hover); }
+-.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
++.callout-header { display: flex; align-items: center; gap: 8px; }
++.callout-icon { flex: none; color: var(--callout-color); }
+ .callout-title {
+   min-width: 0;
+   flex: 1;
+@@ -638,28 +627,34 @@ main { overflow: auto; scroll-behavior: smooth; }
+   border: 1px solid transparent;
+   border-radius: 4px;
+   background: transparent;
++  color: color-mix(in srgb, var(--callout-color) 65%, var(--text));
+   font-weight: 650;
+ }
++.callout-title::placeholder { color: inherit; }
+ .callout-title:hover, .callout-title:focus { border-color: var(--line); outline: none; }
++.callout-actions { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--t-fast) ease; }
++.callout:hover .callout-actions, .callout-actions:focus-within { opacity: 1; }
++@media (hover: none) { .callout-actions { opacity: 1; } }
+ .callout-select {
+   max-width: 125px;
+-  padding: 3px 6px;
++  padding: 2px 6px;
+   border: 1px solid var(--line);
+   border-radius: 5px;
+   background: var(--bg);
+   font-size: 12px;
+ }
+-.callout-math {
+-  padding: 3px 7px;
+-  border: 1px solid var(--line);
+-  border-radius: 5px;
+-  background: transparent;
++.callout-button {
++  display: inline-flex;
++  padding: 4px;
+   color: var(--muted);
+-  font-size: 11px;
+-  white-space: nowrap;
++  background: transparent;
++  border: 0;
++  border-radius: 4px;
+   cursor: pointer;
+ }
+-.callout-math:hover { color: var(--text); background: var(--hover); }
++.callout-button:hover { color: var(--text); background: var(--hover); }
++.callout-toggle svg { transition: transform var(--t-fast) ease; }
++.callout-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+ 
+ .callout-content { display: block; margin-top: 6px; }
+ .callout-content > :last-child { margin-bottom: 0; }
+@@ -748,8 +743,11 @@ main { overflow: auto; scroll-behavior: smooth; }
+ }
+ .tiptap [data-type='block-math'] { text-align: center; margin: 1em 0; min-height: 1.5em; padding: 8px; }
+ 
+-.code-block { position: relative; }
++.code-block { position: relative; margin: 1em 0; }
++/* Tiptap's own text host: CodeMirror draws the code, so hide this copy. */
++.node-codeBlock > [data-node-view-content-react] { display: none; }
+ .code-block select {
++  z-index: 2;
+   position: absolute;
+   top: 8px;
+   right: 8px;
+-- 
+2.43.0
+
