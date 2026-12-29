@@ -1,7 +1,8 @@
 import type { JSONContent } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { keepScroll } from './keepScroll'
 import { AiMenu } from './AiMenu'
 import { askAi, textToBlocks } from './aiText'
 import { renderMarkdown } from '../pipelines/Markdown'
@@ -26,6 +27,13 @@ interface Props { pageId: string; content: JSONContent; onChange: (content: JSON
 /** Mounted once per note (keyed by id), so undo history never crosses notes. */
 export function Editor({ pageId, content, onChange, mathematics }: Props) {
   const [math, setMath] = useState<MathTarget | null>(null)
+  // Editing an equation must leave the page where the reader was.
+  const restoreScroll = useRef<() => void>(() => {})
+  const openMath = useCallback((target: MathTarget) => {
+    const active = document.querySelector('.tiptap')
+    if (active) restoreScroll.current = keepScroll(active)
+    setMath(target)
+  }, [])
   const [insertBlock, setInsertBlock] = useState('')
   const [making, setMaking] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
@@ -39,7 +47,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
   const pages = useRef(useContext(PagesContext))
   pages.current = useContext(PagesContext)
   const extensions = useMemo(
-    () => createExtensions(setMath, () => pages.current, pageId, mathematics ? 'Write the reasoning; press $ or use the toolbar for equations' : undefined),
+    () => createExtensions(openMath, () => pages.current, pageId, mathematics ? 'Write the reasoning; press $ or use the toolbar for equations' : undefined),
     [pageId, mathematics],
   )
   const editor = useEditor({
@@ -53,7 +61,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
       transaction.doc.descendants((node, pos) => {
         const type = node.type.name
         if ((type === 'blockMath' || type === 'inlineMath') && isUnfilled(node.attrs.latex) && editor.isEditable) {
-          queueMicrotask(() => setMath({ type, pos, latex: node.attrs.latex }))
+          queueMicrotask(() => openMath({ type, pos, latex: node.attrs.latex }))
         }
       })
     },
@@ -133,7 +141,8 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     editor?.chain().command(({ tr }) => {
       tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos + 1, tr.doc.content.size)), 1))
       return true
-    }).focus().run()
+    }).focus(undefined, { scrollIntoView: false }).run()
+    restoreScroll.current()
   }
 
   function save(latex: string) {
@@ -150,7 +159,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     chain.run()
     setMath(null)
     if (latex.trim()) moveAfter(pos)
-    else editor.commands.focus()
+    else { editor.commands.focus(undefined, { scrollIntoView: false }); restoreScroll.current() }
   }
 
   function cancel() {
@@ -160,7 +169,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     }
     setMath(null)
     if (math && !isUnfilled(math.latex)) moveAfter(math.pos)
-    else editor?.commands.focus()
+    else { editor?.commands.focus(undefined, { scrollIntoView: false }); restoreScroll.current() }
   }
 
   function addBlock(value: string) {
