@@ -1,5 +1,6 @@
 import katex from 'katex'
 import { Fragment, type ReactNode } from 'react'
+import { highlightCode } from './highlight'
 
 const INLINE_PARTS = /(\\\[[\s\S]+?\\\]|\\\([^)]+?\\\)|\$\$[\s\S]+?\$\$|\$[^$\n]+\$|`[^`]+`|\*\*[\s\S]+?\*\*|~~[\s\S]+?~~|\*[^*]+\*)/g
 
@@ -69,8 +70,8 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       while (index < lines.length && !lines[index].startsWith('```')) code.push(lines[index++])
       if (index < lines.length) index++
       blocks.push(
-        <pre key={blocks.length} className="pipeline-code">
-          <code data-language={language || undefined}>{code.join('\n')}</code>
+        <pre key={blocks.length} className="pipeline-code" data-language={language || undefined}>
+          <code data-language={language || undefined} dangerouslySetInnerHTML={{ __html: highlightCode(code.join('\n'), language) }} />
         </pre>,
       )
       continue

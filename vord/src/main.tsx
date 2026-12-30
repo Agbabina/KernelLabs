@@ -6,6 +6,13 @@ import '@xyflow/react/dist/style.css'
 import 'katex/dist/katex.min.css'
 import './styles.css'
 import './flowly.css'
+import './styles-editor.css'
+import './landing/landing.css'
 import { MathAssist } from './MathAssist'
 
-createRoot(document.getElementById('root')!).render(<><App /><MathAssist /></>)
+createRoot(document.getElementById('root')!).render(
+  <>
+    <App />
+    <MathAssist />
+  </>
+)

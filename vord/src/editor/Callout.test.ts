@@ -29,6 +29,18 @@ describe('Obsidian callouts', () => {
     expect(normalizeCalloutType('custom')).toBe('note')
   })
 
+  test('knows the maths callouts and folds them like the others', () => {
+    expect(parseCalloutHeader('> [!definition]+ Derivative')).toEqual({
+      type: 'definition',
+      collapsible: true,
+      open: true,
+      title: 'Derivative',
+    })
+    expect(normalizeCalloutType('THEOREM')).toBe('theorem')
+    expect(parseCalloutHeader('> [!proof]- Why it works')?.type).toBe('proof')
+    expect(normalizeCalloutType('lemma')).toBe('note')
+  })
+
   test('round-trips callout markdown including quoted body lines', () => {
     const lines = [
       '> [!example]- Solving x^2 - 5x + 6 = 0',

@@ -1,5 +1,9 @@
-import { Node, mergeAttributes, InputRule } from '@tiptap/core'
-import { BookOpen, Bug, ChevronDown, CircleCheck, CircleHelp, ClipboardList, Info, Lightbulb, ListTodo, OctagonAlert, Quote, Sigma, Star, TriangleAlert, X } from 'lucide-react'
+import { Node, mergeAttributes, InputRule, wrappingInputRule } from '@tiptap/core'
+import {
+  BadgeCheck, BookMarked, BookOpen, Bug, ChevronDown, ChevronUp, ChevronsUpDown,
+  CircleCheck, CircleHelp, ClipboardList, Info, Landmark, Lightbulb, ListTodo,
+  OctagonAlert, Quote, Sigma, Star, TriangleAlert, X,
+} from 'lucide-react'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 
 export const CALLOUTS = {
@@ -15,6 +19,9 @@ export const CALLOUTS = {
   example: { Icon: BookOpen, label: 'Example', color: '#6366f1' },
   todo: { Icon: ListTodo, label: 'To do', color: '#0ea5e9' },
   quote: { Icon: Quote, label: 'Quote', color: '#8b8b8b' },
+  definition: { Icon: BookMarked, label: 'Definition', color: '#6366f1' },
+  theorem: { Icon: Landmark, label: 'Theorem', color: '#2f6fd0' },
+  proof: { Icon: BadgeCheck, label: 'Proof', color: '#22a06b' },
 } as const
 
 const ALIASES: Record<string, keyof typeof CALLOUTS> = {
@@ -95,10 +102,23 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
     <NodeViewWrapper
       className={`callout callout-${type}`}
       data-callout={type}
+      data-open={collapsible ? String(open) : undefined}
       style={{ '--callout-color': meta.color } as React.CSSProperties}
     >
       <div className="callout-header" contentEditable={false}>
-        <Icon size={18} className="callout-icon" aria-hidden="true" />
+        {collapsible && (
+          <button
+            type="button"
+            className="callout-toggle"
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
+            aria-expanded={open}
+            title={open ? 'Collapse' : 'Expand'}
+            onClick={() => updateAttributes({ open: !open })}
+          >
+            {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+          </button>
+        )}
+        <span className="callout-badge" aria-hidden="true"><Icon size={15} /></span>
         <input
           className="callout-title"
           aria-label="Callout title"
@@ -143,6 +163,16 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
           </button>
           <button
             type="button"
+            className={`callout-tool ${collapsible ? 'is-on' : ''}`}
+            title={collapsible ? 'Stop folding' : 'Make collapsible'}
+            aria-label={collapsible ? 'Stop folding this callout' : 'Make this callout collapsible'}
+            aria-pressed={collapsible}
+            onClick={() => updateAttributes({ collapsible: !collapsible, open: true })}
+          >
+            <ChevronsUpDown size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="callout-button"
             title="Remove callout, keep text"
             aria-label="Remove callout, keep text"
@@ -156,17 +186,10 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
             <X size={14} aria-hidden="true" />
           </button>
         </div>
-        <button
-          type="button"
-          className="callout-button callout-toggle"
-          aria-label={`${open || !collapsible ? 'Collapse' : 'Expand'} ${meta.label.toLowerCase()}`}
-          aria-expanded={open || !collapsible}
-          onClick={() => updateAttributes({ collapsible: true, open: collapsible ? !open : false })}
-        >
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
       </div>
-      <NodeViewContent className="callout-content" hidden={collapsible && !open} />
+      <div className="callout-body" data-open={collapsible ? String(open) : 'true'}>
+        <NodeViewContent className="callout-content" />
+      </div>
     </NodeViewWrapper>
   )
 }
@@ -227,12 +250,12 @@ export const Callout = Node.create({
     return {
       setCallout:
         (attrs) =>
-        ({ commands }) =>
-          commands.wrapIn(this.name, attrs),
+          ({ commands }) =>
+            commands.wrapIn(this.name, attrs),
       toggleCallout:
         (attrs) =>
-        ({ commands }) =>
-          commands.toggleWrap(this.name, attrs),
+          ({ commands }) =>
+            commands.toggleWrap(this.name, attrs),
     }
   },
 
