@@ -2407,3 +2407,9 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   .trash-item { align-items: flex-start; flex-wrap: wrap; }
   .trash-item-actions { width: 100%; padding-left: 48px; }
 }
+
+/* Consistent keyboard navigation across the workspace. */
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, #8b7cff);
+  outline-offset: 2px;
+}
