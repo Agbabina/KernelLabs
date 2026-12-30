@@ -81,7 +81,7 @@ const readTheme = (): ThemePreference => {
 
 const readEditorFont = (): EditorFont => {
   const value = localStorage.getItem('kernellabs.editorFont')
-  return isEditorFont(value) ? value : 'sans'
+  return isEditorFont(value) ? value : 'excalidraw'
 }
 
 const readHomeSeen = () => localStorage.getItem('kernellabs.homeSeen') === '1'
