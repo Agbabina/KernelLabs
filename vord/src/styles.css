@@ -996,6 +996,10 @@ math-field {
 }
 .database-title-input { min-width: 160px; font-weight: 550; }
 .database-property-heading { display: inline-flex; align-items: center; gap: 5px; }
+.database-property-rename { max-width: 180px; padding: 3px 5px; overflow: hidden; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 5px; font: inherit; text-align: left; text-overflow: ellipsis; cursor: text; }
+.database-property-rename:hover, .database-property-rename:focus-visible { color: var(--text); border-color: var(--line); outline: none; }
+.database-property-name-input { width: 120px; min-width: 80px; padding: 3px 5px; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; font: inherit; }
+.format-toolbar button.toolbar-active { color: var(--text); background: color-mix(in srgb, var(--accent) 13%, var(--hover)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .database-property-heading button { display: inline-grid; width: 22px; height: 22px; place-items: center; border-radius: 5px; font-size: 16px; line-height: 1; }
 .database-row-actions { display: flex; align-items: center; gap: 5px; }
 .database-danger { color: #d04d50; }
