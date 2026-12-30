@@ -1293,7 +1293,9 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
 .sidebar-create button:hover svg { color: var(--accent); }
 
 /* ---- Primary navigation ---- */
-.sidebar-nav { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 8px; }
+.sidebar-nav { display: flex; flex-direction: column; gap: 9px; margin: 4px 0 8px; }
+.sidebar-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.sidebar-nav-heading { margin: 5px 0 3px; padding: 0 9px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 .sidebar-nav button {
   display: flex;
   align-items: center;
