@@ -2354,3 +2354,29 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   .sidebar-scroll { flex: none; overflow: visible; }
 }
 .app-sidebar > :not(.sidebar-scroll) { flex-shrink: 0; }
+
+/* Workspace management: compact graphite controls and a real Trash destination. */
+.row .tree-trash { opacity: 0; pointer-events: none; color: var(--muted); }
+.row:hover .tree-trash, .row .tree-trash:focus-visible { opacity: 1; pointer-events: auto; }
+.row .tree-trash:hover { color: #d04d50; background: color-mix(in srgb, #c0314b 12%, transparent); }
+.sidebar-create { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sidebar-create button { min-width: 0; justify-content: center; gap: 5px; }
+.sidebar-create button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-workspace { width: min(920px, 100%); margin: 0 auto; padding: 34px clamp(18px, 5vw, 64px) 56px; }
+.trash-list { display: grid; gap: 8px; }
+.trash-item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--side); }
+.trash-item-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: var(--muted); background: var(--hover); border-radius: 9px; }
+.trash-item-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.trash-item-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.trash-item-copy span { color: var(--muted); font-size: 11px; }
+.trash-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.trash-item-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); font-size: 11.5px; cursor: pointer; }
+.trash-item-actions button:hover { background: var(--hover); }
+.trash-item-actions .trash-danger { color: #d04d50; }
+.trash-empty { display: grid; justify-items: center; gap: 7px; padding: 70px 20px; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: var(--radius-3); }
+.trash-empty h2 { margin: 5px 0 0; color: var(--text); font-size: 17px; }
+.trash-empty p { margin: 0; font-size: 12.5px; }
+@media (max-width: 640px) {
+  .trash-item { align-items: flex-start; flex-wrap: wrap; }
+  .trash-item-actions { width: 100%; padding-left: 48px; }
+}
