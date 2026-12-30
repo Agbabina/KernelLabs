@@ -129,7 +129,9 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
   }
 
   const isTaskDatabase = database.databaseType === 'tasks'
-  const openCount = visibleRows.filter((row) => row.properties?.status !== 'Done').length
+  const doneCount = visibleRows.filter((row) => row.properties?.status === 'Done').length
+  const openCount = visibleRows.length - doneCount
+  const completion = visibleRows.length ? Math.round((doneCount / visibleRows.length) * 100) : 0
 
   return (
     <section className="database-view" aria-label={`${database.title} database`}>
@@ -144,9 +146,15 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
           /></h1>
           <p className="database-description">
             {isTaskDatabase
-              ? `${openCount} open · ${visibleRows.length} shown. Quick entry below — shortcuts: !high #School today tomorrow`
-              : 'Type below and press Enter. Shortcuts: !high  #School  today  tomorrow'}
+              ? `${openCount} open · ${doneCount} completed · ${visibleRows.length} shown. Quick entry below — shortcuts: !high #School today tomorrow`
+              : 'Create a row, add properties, then switch between table, board and calendar views.'}
           </p>
+          {isTaskDatabase && (
+            <div className="database-progress" aria-label={`${completion}% of visible tasks completed`}>
+              <div className="database-progress-track"><span style={{ width: `${completion}%` }} /></div>
+              <span>{completion}% complete</span>
+            </div>
+          )}
         </div>
         <div className="database-header-actions">
           <button
