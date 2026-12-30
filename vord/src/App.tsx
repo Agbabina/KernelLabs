@@ -11,7 +11,7 @@ import { createSaver } from './storage/saver'
 import { createPipelineSaver } from './storage/pipelineSaver'
 import { createSearch } from './storage/search'
 import { findTaskFromPage } from './storage/taskLinks'
-import { reconcilePageTodos, trashTasksFromPage } from './storage/todoAutomation'
+import { reconcilePageTodos } from './storage/todoAutomation'
 import { docText } from './storage/text'
 import { findTags } from './editor/tags'
 import type { DatabaseProperty, Note } from './storage/types'
@@ -363,7 +363,8 @@ export default function App() {
       changed = false
       for (const item of notesRef.current) {
         const belongsToDatabase = note.kind === 'database' && item.databaseId === note.id
-        if (!descendants.has(item.id) && (belongsToDatabase || (item.parentId && descendants.has(item.parentId)))) {
+        const belongsToPage = item.kind === 'database-row' && Boolean(item.properties?.sourcePageId && descendants.has(item.properties.sourcePageId))
+        if (!descendants.has(item.id) && (belongsToDatabase || belongsToPage || (item.parentId && descendants.has(item.parentId)))) {
           descendants.add(item.id)
           changed = true
         }
