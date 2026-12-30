@@ -15,6 +15,7 @@ interface Row {
   properties: string | null
   database_properties: string | null
   deleted_at: number | null
+  trash_root_id: string | null
   tagged_note_id: string | null
 }
 
@@ -25,7 +26,7 @@ export async function createSqliteStore(): Promise<NoteStore> {
     id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
     parent_id TEXT, kind TEXT, database_type TEXT, database_id TEXT, properties TEXT,
-    database_properties TEXT, deleted_at INTEGER, tagged_note_id TEXT)`)
+    database_properties TEXT, deleted_at INTEGER, trash_root_id TEXT, tagged_note_id TEXT)`)
   const columns = await db.select<{ name: string }[]>('PRAGMA table_info(notes)')
   const migrations = [
     ['parent_id', 'TEXT'],
@@ -35,6 +36,7 @@ export async function createSqliteStore(): Promise<NoteStore> {
     ['properties', 'TEXT'],
     ['database_properties', 'TEXT'],
     ['deleted_at', 'INTEGER'],
+    ['trash_root_id', 'TEXT'],
     ['tagged_note_id', 'TEXT'],
   ] as const
   for (const [name, type] of migrations) {
@@ -54,21 +56,22 @@ export async function createSqliteStore(): Promise<NoteStore> {
         properties: r.properties ? JSON.parse(r.properties) as Record<string, string> : undefined,
         databaseProperties: r.database_properties ? JSON.parse(r.database_properties) as DatabaseProperty[] : undefined,
         deletedAt: r.deleted_at ?? undefined,
+        trashRootId: r.trash_root_id ?? undefined,
         taggedNoteId: r.tagged_note_id ?? undefined,
       }))
     },
     async save(n) {
       await db.execute(
-        `INSERT INTO notes (id, title, content, created_at, updated_at, parent_id, kind, database_type, database_id, properties, database_properties, deleted_at, tagged_note_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        `INSERT INTO notes (id, title, content, created_at, updated_at, parent_id, kind, database_type, database_id, properties, database_properties, deleted_at, trash_root_id, tagged_note_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT(id) DO UPDATE SET title = $2, content = $3, updated_at = $5, parent_id = $6,
            kind = $7, database_type = $8, database_id = $9, properties = $10,
-           database_properties = $11, deleted_at = $12, tagged_note_id = $13`,
+           database_properties = $11, deleted_at = $12, trash_root_id = $13, tagged_note_id = $14`,
         [
           n.id, n.title, JSON.stringify(n.content), n.createdAt, n.updatedAt, n.parentId ?? null,
           n.kind ?? null, n.databaseType ?? null, n.databaseId ?? null, JSON.stringify(n.properties ?? {}),
           n.databaseProperties ? JSON.stringify(n.databaseProperties) : null, n.deletedAt ?? null,
-          n.taggedNoteId ?? null,
+          n.trashRootId ?? null, n.taggedNoteId ?? null,
         ],
       )
     },
