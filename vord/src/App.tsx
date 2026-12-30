@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig, Target, Waypoints } from 'lucide-react'
+import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig, Target, Waypoints, Trash2, Database as DatabaseIcon, RotateCcw } from 'lucide-react'
 import { Editor } from './editor/Editor'
 import { BrandMark, Landing } from './landing/Landing'
 import { practiceNote, type PracticeProblem } from './landing/problems'
@@ -86,7 +86,7 @@ const readEditorFont = (): EditorFont => {
 
 const readHomeSeen = () => localStorage.getItem('kernellabs.homeSeen') === '1'
 
-type View = 'home' | 'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books' | 'goals' | 'graph'
+type View = 'home' | 'notes' | 'pipelines' | 'study' | 'solutions' | 'today' | 'calendar' | 'git' | 'books' | 'goals' | 'graph' | 'trash'
 
 let loading: Promise<Services & { notes: Note[]; pipelines: PipelineBoard[] }> | undefined
 function load(onError: (e: unknown) => void) {
@@ -355,25 +355,73 @@ export default function App() {
     setNotes((all) => [...capturedNotes, ...all])
   }
 
+  function trashItem(note: Note) {
+    const timestamp = Date.now()
+    const descendants = new Set<string>([note.id])
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const item of notesRef.current) {
+        const belongsToDatabase = note.kind === 'database' && item.databaseId === note.id
+        if (!descendants.has(item.id) && (belongsToDatabase || (item.parentId && descendants.has(item.parentId)))) {
+          descendants.add(item.id)
+          changed = true
+        }
+      }
+    }
+    const trashed = notesRef.current.map((item) => {
+      if (!descendants.has(item.id)) return item
+      const next = { ...item, deletedAt: timestamp, trashRootId: note.id, updatedAt: timestamp }
+      services.current?.saver.save(next)
+      services.current?.search.remove(next.id)
+      return next
+    })
+    notesRef.current = trashed
+    setNotes(trashed)
+    if (activeId && descendants.has(activeId)) {
+      const fallback = trashed.find((item) => !item.deletedAt && item.kind !== 'database-row')
+      setActiveId(fallback?.id ?? '')
+      go('notes')
+    }
+  }
+
   function trashRow(note: Note) {
-    const trashed = { ...note, deletedAt: Date.now(), updatedAt: Date.now() }
-    services.current?.saver.save(trashed)
-    services.current?.search.remove(note.id)
-    setNotes((all) => all.map((item) => item.id === note.id ? trashed : item))
+    trashItem(note)
+  }
+
+  function restoreItem(note: Note) {
+    const rootId = note.trashRootId ?? note.id
+    const restored = notesRef.current.map((item) => {
+      if (item.id !== rootId && item.trashRootId !== rootId && item.id !== note.id) return item
+      const { deletedAt: _deletedAt, trashRootId: _trashRootId, ...rest } = item
+      const next = { ...rest, updatedAt: Date.now() }
+      services.current?.saver.save(next)
+      services.current?.search.put(next)
+      return next
+    })
+    notesRef.current = restored
+    setNotes(restored)
   }
 
   function restoreRow(note: Note) {
-    const { deletedAt: _deletedAt, ...restored } = note
-    const activeNote = { ...restored, updatedAt: Date.now() }
-    services.current?.saver.save(activeNote)
-    services.current?.search.put(activeNote)
-    setNotes((all) => all.map((item) => item.id === note.id ? activeNote : item))
+    restoreItem(note)
+  }
+
+  async function deletePermanently(note: Note) {
+    const rootId = note.trashRootId ?? note.id
+    const doomed = notesRef.current.filter((item) => item.id === rootId || item.trashRootId === rootId || item.id === note.id)
+    const doomedIds = new Set(doomed.map((item) => item.id))
+    const remaining = notesRef.current.filter((item) => !doomedIds.has(item.id))
+    notesRef.current = remaining
+    setNotes(remaining)
+    for (const item of doomed) {
+      await services.current?.saver.remove(item.id)
+      services.current?.search.remove(item.id)
+    }
   }
 
   async function deleteRowPermanently(note: Note) {
-    setNotes((current) => current.filter((item) => item.id !== note.id))
-    await services.current?.saver.remove(note.id)
-    services.current?.search.remove(note.id)
+    await deletePermanently(note)
   }
 
   function visiblePageBody(note: Note): JSONContent {
@@ -661,34 +709,10 @@ export default function App() {
     }
   }
 
-  async function remove() {
+  function remove() {
     if (!active) return
     setConfirming(false)
-    const taskUpdates = active.kind === 'database' || active.kind === 'database-row'
-      ? []
-      : trashTasksFromPage(active.id, notes)
-    for (const task of taskUpdates) {
-      services.current?.saver.save(task)
-      services.current?.search.remove(task.id)
-    }
-    await services.current?.saver.remove(active.id)
-    services.current?.search.remove(active.id)
-    // Pages inside the deleted one move up a level instead of disappearing.
-    const rest = notes
-      .filter((n) => n.id !== active.id)
-      .map((n) => {
-        const updatedTask = taskUpdates.find((task) => task.id === n.id)
-        if (updatedTask) return updatedTask
-        if (n.parentId !== active.id) return n
-        const moved = active.kind === 'database'
-          ? { ...n, parentId: active.parentId ?? null, kind: undefined, databaseId: undefined, properties: undefined, updatedAt: Date.now() }
-          : { ...n, parentId: active.parentId ?? null, updatedAt: Date.now() }
-        services.current?.saver.save(moved)
-        return moved
-      })
-    setNotes(rest)
-    if (rest.length) setActiveId(rest[0].id)
-    else create(null)
+    trashItem(active)
   }
 
   const pages: PagesApi = {
@@ -776,6 +800,7 @@ export default function App() {
         <div className="sidebar-create">
           <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>New page</span></button>
           <button type="button" onClick={() => addBook(null)} title="New book"><BookOpen size={15} /><span>New book</span></button>
+          <button type="button" onClick={addDatabase} title="New database"><DatabaseIcon size={15} /><span>New database</span></button>
         </div>
         <nav className="sidebar-nav" aria-label="Workspace">
           <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
@@ -785,6 +810,7 @@ export default function App() {
           <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
           <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
           <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
+          <button aria-current={view === 'trash' ? 'page' : undefined} onClick={() => go('trash')}><Trash2 size={16} /><span>Trash</span>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length > 0 && <small>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length}</small>}</button>
           <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
           <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')}><Sparkles size={16} /><span>Study</span></button>
           <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
@@ -792,7 +818,7 @@ export default function App() {
         <div className="sidebar-scroll">
         <section className="sidebar-library">
           <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
-          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} />
+          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} onTrash={trashItem} />
         </section>
         <details className="sidebar-fold">
           <summary>Tasks for today</summary>
@@ -874,6 +900,26 @@ export default function App() {
               while (services.current?.saver.isBusy() || services.current?.pipelineSaver.isBusy()) await new Promise((done) => setTimeout(done, 100))
             }}
           />
+        ) : view === 'trash' ? (
+          <section className="trash-workspace">
+            <header className="workspace-heading">
+              <div><p className="workspace-kicker">RECOVER OR REMOVE</p><h1>Trash</h1><p>Deleted notes, books, databases and their contents stay here until permanently removed.</p></div>
+            </header>
+            <div className="trash-list">
+              {notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)).map((note) => {
+                const count = note.trashRootId ? notes.filter((item) => item.trashRootId === note.trashRootId && item.id !== note.id).length : 0
+                return <article className="trash-item" key={note.id}>
+                  <div className="trash-item-icon">{note.kind === 'book' ? <BookOpen size={17} /> : note.kind === 'database' ? <DatabaseIcon size={17} /> : <FilePlus2 size={17} />}</div>
+                  <div className="trash-item-copy"><strong>{note.title || 'Untitled'}</strong><span>{note.kind === 'book' ? 'Book' : note.kind === 'database' ? 'Database' : note.kind === 'database-row' ? 'Database row' : 'Note'}{count ? ` · ${count} items inside` : ''} · {new Date(note.deletedAt ?? 0).toLocaleString()}</span></div>
+                  <div className="trash-item-actions">
+                    <button type="button" onClick={() => restoreItem(note)}><RotateCcw size={14} /> Restore</button>
+                    <button type="button" className="trash-danger" onClick={() => { if (window.confirm(`Permanently delete “${note.title || 'Untitled'}” and its contents?`)) void deletePermanently(note) }}>Delete forever</button>
+                  </div>
+                </article>
+              })}
+              {!notes.some((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)) && <div className="trash-empty"><Trash2 size={24} /><h2>Trash is empty</h2><p>Items you delete will appear here. You can restore them at any time.</p></div>}
+            </div>
+          </section>
         ) : view === 'books' ? (
           <section className="books-workspace">
             <header className="workspace-heading"><div><p className="workspace-kicker">YOUR LIBRARY</p><h1>Books</h1><p>A book collects pages — and other books — into one volume.</p></div><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> New book</button></header>
