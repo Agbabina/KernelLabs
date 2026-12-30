@@ -55,7 +55,9 @@ export const LANGUAGE_OPTIONS = ALL
 export function findLanguage(language: string): LanguageDescription | null {
   const id = normalizeCodeLanguage(language)
   if (!id) return null
-  if (id === 'matlab') return findLanguage('octave')
+  // Octave is the CodeMirror mode used for MATLAB syntax. Do not call
+  // findLanguage('octave') here: normalizeCodeLanguage maps octave -> matlab.
+  if (id === 'matlab') return LanguageDescription.matchLanguageName(ALL, 'octave', false)
   return ALL.find((item) => normalizeCodeLanguage(item.name) === id)
     ?? LanguageDescription.matchLanguageName(ALL, id, false)
 }
