@@ -804,17 +804,26 @@ export default function App() {
           <button type="button" onClick={addDatabase} title="New database"><DatabaseIcon size={15} /><span>New database</span></button>
         </div>
         <nav className="sidebar-nav" aria-label="Workspace">
-          <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
-          <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}><Check size={16} /><span>Task database</span></button>
-          <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
-          <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => go('goals')}><Target size={16} /><span>Goals</span></button>
-          <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
-          <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
-          <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
-          <button aria-current={view === 'trash' ? 'page' : undefined} onClick={() => go('trash')}><Trash2 size={16} /><span>Trash</span>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length > 0 && <small>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length}</small>}</button>
-          <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
-          <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')}><Sparkles size={16} /><span>Study</span></button>
-          <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
+          <section className="sidebar-nav-group" aria-label="Plan">
+            <p className="sidebar-nav-heading">Plan</p>
+            <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
+            <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}><Check size={16} /><span>Task database</span></button>
+            <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
+            <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => go('goals')}><Target size={16} /><span>Goals</span></button>
+          </section>
+          <section className="sidebar-nav-group" aria-label="Knowledge">
+            <p className="sidebar-nav-heading">Knowledge</p>
+            <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
+            <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
+            <button aria-current={view === 'trash' ? 'page' : undefined} onClick={() => go('trash')}><Trash2 size={16} /><span>Trash</span>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length > 0 && <small>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length}</small>}</button>
+          </section>
+          <section className="sidebar-nav-group" aria-label="Build and study">
+            <p className="sidebar-nav-heading">Build & study</p>
+            <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
+            <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
+            <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')}><Sparkles size={16} /><span>Study</span></button>
+            <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
+          </section>
         </nav>
         <div className="sidebar-scroll">
         <section className="sidebar-library">
