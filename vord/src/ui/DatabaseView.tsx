@@ -326,7 +326,6 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                             onBlur={() => savePropertyName(property)}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') { event.preventDefault(); savePropertyName(property) }
-                              if (event.key === 'Escape') { setRenamingProperty(null); setRenamedProperty('') }
                             }}
                           />
                         ) : (
