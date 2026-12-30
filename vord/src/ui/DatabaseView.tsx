@@ -74,6 +74,8 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
   const [statusFilter, setStatusFilter] = useState('')
   const [sort, setSort] = useState<PrioritySort>('high')
   const [addingProperty, setAddingProperty] = useState(false)
+  const [renamingProperty, setRenamingProperty] = useState<string | null>(null)
+  const [renamedProperty, setRenamedProperty] = useState('')
   const [propertyName, setPropertyName] = useState('')
   const [propertyType, setPropertyType] = useState<DatabaseProperty['type']>('text')
   const [showTrash, setShowTrash] = useState(false)
@@ -111,6 +113,19 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
       delete nextProperties[property.key]
       onUpdate({ ...row, properties: nextProperties, updatedAt: Date.now() })
     }
+  }
+
+  function savePropertyName(property: DatabaseProperty) {
+    const name = renamedProperty.trim()
+    if (name && name !== property.name) {
+      onUpdate({
+        ...database,
+        databaseProperties: properties.map((item) => item.key === property.key ? { ...item, name } : item),
+        updatedAt: Date.now(),
+      })
+    }
+    setRenamingProperty(null)
+    setRenamedProperty('')
   }
 
   function addProperty(event: React.FormEvent) {
@@ -301,7 +316,27 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
                   {properties.map((property) => (
                     <th scope="col" key={property.key}>
                       <span className="database-property-heading">
-                        {property.name}
+                        {renamingProperty === property.key ? (
+                          <input
+                            className="database-property-name-input"
+                            aria-label={`Rename ${property.name} property`}
+                            autoFocus
+                            value={renamedProperty}
+                            onChange={(event) => setRenamedProperty(event.target.value)}
+                            onBlur={() => savePropertyName(property)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') { event.preventDefault(); savePropertyName(property) }
+                              if (event.key === 'Escape') { setRenamingProperty(null); setRenamedProperty('') }
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="database-property-rename"
+                            title={`Rename ${property.name}`}
+                            onClick={() => { setRenamingProperty(property.key); setRenamedProperty(property.name) }}
+                          >{property.name}</button>
+                        )}
                         <button type="button" className="database-hide-column" aria-label={`Delete ${property.name} property`} title={`Delete ${property.name} property`} onClick={() => removeProperty(property)}>×</button>
                       </span>
                     </th>
