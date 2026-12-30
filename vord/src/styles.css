@@ -922,6 +922,11 @@ math-field {
 .database-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; }
 .database-description { max-width: 680px; margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
 .database-header { padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+.database-progress { display: flex; align-items: center; gap: 9px; width: min(260px, 100%); margin-top: 10px; color: var(--muted); font-size: 10.5px; font-weight: 650; }
+.database-progress-track { flex: 1; height: 5px; overflow: hidden; border-radius: 99px; background: var(--hover); }
+.database-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--answer); transition: width 180ms ease; }
+.sidebar-nav-heading { user-select: none; }
+.sidebar-nav-group + .sidebar-nav-group { padding-top: 3px; border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
 .database-eyebrow { font-size: 10px; letter-spacing: .16em; }
 .database-tabs { margin: 0 0 12px; }
 .database-controls { padding: 10px; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-2); }
