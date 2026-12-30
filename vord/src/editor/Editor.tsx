@@ -96,8 +96,11 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     if (!typewriter || !editor) return
     document.documentElement.dataset.typewriter = 'true'
     const centre = () => {
+      const main = editor.view.dom.closest('main')
+      if (!main) return
       const top = editor.view.coordsAtPos(editor.state.selection.head).top
-      editor.view.dom.closest('main')?.scrollBy({ top: top - window.innerHeight / 2 })
+      const centre = main.getBoundingClientRect().top + main.clientHeight / 2
+      main.scrollBy({ top: top - centre, behavior: 'auto' })
     }
     editor.on('selectionUpdate', centre)
     editor.on('update', centre)
