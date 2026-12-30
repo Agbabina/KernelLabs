@@ -229,7 +229,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
           <option value="new">Make your own…</option>
         </select>
         <button type="button" title="Handwrite math with your cursor" aria-pressed={handwriting} onClick={() => setHandwriting((value) => !value)}>✎ Handwrite</button>
-        <button type="button" title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
+        <button type="button" className={focusMode ? 'toolbar-active' : undefined} title="Focus mode (Ctrl+Shift+F)" aria-pressed={focusMode} onClick={() => setFocusMode((on) => !on)}>{focusMode ? 'Exit focus' : 'Focus'}</button>
       </div>
       {inTable && (
         <div className="table-tools" role="toolbar" aria-label="Table">
