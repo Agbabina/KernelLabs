@@ -1,8 +1,8 @@
 :root {
   color-scheme: light dark;
   /* Neutral graphite dark palette: no blue cast, so the accent can carry all colour. */
-  --bg: light-dark(#f7f8f6, #1a1a1b);
-  --side: light-dark(#ffffff, #202022);
+  --bg: light-dark(#ffffff, #1a1a1b);
+  --side: light-dark(#fafafa, #202022);
   --text: light-dark(#242623, #ececec);
   --line: light-dark(#e1e3de, #333333);
   --hover: light-dark(#f0f2ee, #2a2a2c);
