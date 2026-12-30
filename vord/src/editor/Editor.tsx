@@ -209,8 +209,8 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
-        <button type="button" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>Typewriter</button>
-        <button type="button" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
+        <button type="button" className={typewriter ? 'toolbar-active' : undefined} title="Keep the writing line centred while you type" aria-label="Toggle typewriter mode" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>⌖ Typewriter</button>
+        <button type="button" className={chatOpen ? 'toolbar-active' : undefined} title="Ask a question about this note" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
         <select
           aria-label="Insert block"
           title="Insert a problem or callout"
