@@ -11,6 +11,8 @@ export interface Note {
   properties?: Record<string, string>
   databaseProperties?: DatabaseProperty[]
   deletedAt?: number
+  /** Shared identifier for every item moved to Trash as one collection. */
+  trashRootId?: string
   taggedNoteId?: string
   title: string
   content: JSONContent
