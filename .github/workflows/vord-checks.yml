@@ -1,0 +1,31 @@
+name: Vord checks
+
+on:
+  push:
+    branches:
+      - claude/math-solutions
+  pull_request:
+    branches:
+      - claude/math-solutions
+
+jobs:
+  vord:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vord
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vord/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Type-check and build
+        run: npm run build
