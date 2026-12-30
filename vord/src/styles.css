@@ -67,13 +67,17 @@
 /* Manual Dark/Light Mode Overrides (toggle data-theme="dark" or "light" on <html>) */
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
-/* The chosen font is used for the whole app. */
+/* Writing-font preference is scoped to the document editor; the app UI stays crisp and readable. */
 :root[data-font='serif'] { --editor-font: Georgia, 'Times New Roman', serif; }
 :root[data-font='mono'] { --editor-font: var(--code-font); }
 :root[data-font='hand'] { --editor-font: var(--hand-font); }
 :root[data-font='grotesk'] { --editor-font: 'Space Grotesk', sans-serif; }
 :root[data-font='excalidraw'] { --editor-font: 'Excalifont', 'Plus Jakarta Sans', cursive; }
-:root[data-font], :root[data-font] body { font-family: var(--editor-font); }
+:root { --ui-font: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
+body, button, input, select, textarea { font-family: var(--ui-font); }
+:root[data-font='excalidraw'] .editor .tiptap { font-size: 1.08em; line-height: 1.72; }
+:root[data-font='serif'] .editor .tiptap { line-height: 1.75; }
+:root[data-font='mono'] .editor .tiptap { font-size: .92em; line-height: 1.7; }
 
 * { box-sizing: border-box; }
 
