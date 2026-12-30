@@ -7,8 +7,8 @@
   --line: light-dark(#e1e3de, #333333);
   --hover: light-dark(#f0f2ee, #2a2a2c);
   --muted: light-dark(#72766f, #a1a19c);
-  --accent: light-dark(#1769d1, #4da3ff);
-  --on-accent: light-dark(#ffffff, #17181a);
+  --accent: light-dark(#242424, #eeeeee);
+  --on-accent: light-dark(#ffffff, #111111);
   --answer: light-dark(#1b7a50, #4cc38a);
   --code-keyword: light-dark(#8b3bb0, #c678dd);
   --code-string: light-dark(#26733d, #98c379);
@@ -24,7 +24,7 @@
   --ctl: 34px;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.06);
   --shadow-2: 0 12px 32px rgb(0 0 0 / 0.16);
-  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--text) 42%, transparent);
 
   /* Animation timing tokens */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -257,7 +257,7 @@ aside .action { display: flex; justify-content: space-between; align-items: cent
   transition: transform var(--t-fast) ease, background-color var(--t-fast) ease;
 }
 .quick-capture-root { display: contents; }
-.quick-capture-launcher:hover:not(:disabled) { background: #255eb8; transform: translateY(-2px); }
+.quick-capture-launcher:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, var(--text)); transform: translateY(-2px); }
 .quick-capture-launcher:disabled { opacity: 0.55; cursor: wait; }
 .quick-capture-panel {
   position: fixed;
@@ -2280,7 +2280,7 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   border-radius: var(--radius-2);
 }
 .database-todo-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 12px; }
-.database-todo-clear { padding: 2px 6px; color: var(--accent); background: transparent; border: 0; font-size: 11.5px; font-weight: 600; }
+.database-todo-clear { padding: 2px 6px; color: var(--text); background: transparent; border: 0; font-size: 11.5px; font-weight: 600; }
 .database-todo-clear:hover { text-decoration: underline; }
 
 /* ---- Trash table action icons ---- */
