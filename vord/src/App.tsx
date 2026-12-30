@@ -846,7 +846,7 @@ export default function App() {
         </div>
         <details className="sidebar-settings">
           <summary>Preferences</summary>
-          <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">White</option><option value="dark">Dark</option></select></label>
           <label>Font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}>{FONTS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
         </details>
       </aside>
