@@ -27,6 +27,7 @@ import { ExportNote } from './export/ExportNote'
 import { GoalsView } from './goals/GoalsView'
 import './features.css'
 import { PageTree } from './ui/PageTree'
+import { useNoteMenu } from './ui/useNoteMenu'
 import { Palette } from './ui/Palette'
 import { QuickCapture } from './ui/QuickCapturePanel'
 import { createCapturedNote } from './ui/quickCapture'
@@ -382,7 +383,7 @@ export default function App() {
     if (activeId && descendants.has(activeId)) {
       const fallback = trashed.find((item) => !item.deletedAt && item.kind !== 'database-row')
       setActiveId(fallback?.id ?? '')
-      go('notes')
+      if (view === 'notes') go('notes')
     }
   }
 
@@ -762,6 +763,7 @@ export default function App() {
     : [...taskRows]
       .filter((task) => task.properties?.date === pickedDay)
       .sort((a, b) => (a.properties?.start ?? '').localeCompare(b.properties?.start ?? '') || a.title.localeCompare(b.title))
+  const { openMenu: openBookMenu, menu: bookMenu } = useNoteMenu((id) => { setActiveId(id); go('notes') }, create, trashItem)
   const books = notes.filter((note) => note.kind === 'book' && !note.deletedAt)
   const rootBooks = books.filter((book) => !book.parentId || !notes.some((note) => note.id === book.parentId && !note.deletedAt))
   const bookChildren = active?.kind === 'book'
@@ -799,31 +801,31 @@ export default function App() {
         </div>
         <button className="sidebar-search" onClick={() => setPalette(true)}><Search size={15} /><span>Search workspace</span><kbd>Ctrl K</kbd></button>
         <div className="sidebar-create">
-          <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>New page</span></button>
-          <button type="button" onClick={() => addBook(null)} title="New book"><BookOpen size={15} /><span>New book</span></button>
-          <button type="button" onClick={addDatabase} title="New database"><DatabaseIcon size={15} /><span>New database</span></button>
+          <button type="button" onClick={() => create(null)} title="New page"><FilePlus2 size={15} /><span>Page</span></button>
+          <button type="button" onClick={() => addBook(null)} title="New book"><BookOpen size={15} /><span>Book</span></button>
+          <button type="button" onClick={addDatabase} title="New database"><DatabaseIcon size={15} /><span>Data</span></button>
         </div>
         <nav className="sidebar-nav" aria-label="Workspace">
-          <section className="sidebar-nav-group" aria-label="Plan">
-            <p className="sidebar-nav-heading">Plan</p>
+          <details className="sidebar-nav-group" open>
+            <summary className="sidebar-nav-heading">Plan</summary>
             <button aria-current={view === 'today' ? 'page' : undefined} onClick={() => go('today')}><SquareCheckBig size={16} /><span>Today</span>{openToday > 0 && <small>{openToday}</small>}</button>
             <button aria-current={view === 'notes' && active?.id === tasksDatabaseNote?.id ? 'page' : undefined} onClick={() => { if (tasksDatabaseNote) { setActiveId(tasksDatabaseNote.id); go('notes') } }}><Check size={16} /><span>Task database</span></button>
             <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
             <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => go('goals')}><Target size={16} /><span>Goals</span></button>
-          </section>
-          <section className="sidebar-nav-group" aria-label="Knowledge">
-            <p className="sidebar-nav-heading">Knowledge</p>
+          </details>
+          <details className="sidebar-nav-group" open>
+            <summary className="sidebar-nav-heading">Knowledge</summary>
             <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
             <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
             <button aria-current={view === 'trash' ? 'page' : undefined} onClick={() => go('trash')}><Trash2 size={16} /><span>Trash</span>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length > 0 && <small>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length}</small>}</button>
-          </section>
-          <section className="sidebar-nav-group" aria-label="Build and study">
-            <p className="sidebar-nav-heading">Build & study</p>
+          </details>
+          <details className="sidebar-nav-group" open>
+            <summary className="sidebar-nav-heading">Build & study</summary>
             <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
             <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
             <button aria-current={view === 'study' ? 'page' : undefined} onClick={() => go('study')}><Sparkles size={16} /><span>Study</span></button>
             <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
-          </section>
+          </details>
         </nav>
         <div className="sidebar-scroll">
         <section className="sidebar-library">
@@ -856,7 +858,7 @@ export default function App() {
         <details className="sidebar-settings">
           <summary>Preferences</summary>
           <label>Theme<select value={theme} onChange={(event) => { if (isThemePreference(event.target.value)) setTheme(event.target.value) }}><option value="system">System</option><option value="light">White</option><option value="dark">Dark</option></select></label>
-          <label>Writing font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}>{FONTS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+          <label>App font<select value={editorFont} onChange={(event) => { if (isEditorFont(event.target.value)) setEditorFont(event.target.value) }}>{FONTS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
         </details>
       </aside>
       <main ref={mainRef}>
@@ -935,8 +937,9 @@ export default function App() {
             <header className="workspace-heading"><div><p className="workspace-kicker">YOUR LIBRARY</p><h1>Books</h1><p>A book collects pages — and other books — into one volume.</p></div><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> New book</button></header>
             <div className="book-grid">{rootBooks.map((book) => {
               const count = notes.filter((note) => note.parentId === book.id && note.kind !== 'database-row' && !note.deletedAt).length
-              return <button type="button" className="book-card" key={book.id} onClick={() => { setActiveId(book.id); go('notes') }}><span className="book-card-icon"><BookOpen size={19} /></span><strong>{book.title}</strong><small>{count} {count === 1 ? 'entry' : 'entries'}</small><span className="book-card-arrow">→</span></button>
+              return <div className="book-item" key={book.id} onContextMenu={openBookMenu(book)}><button type="button" className="book-card" onClick={() => { setActiveId(book.id); go('notes') }}><span className="book-card-icon"><BookOpen size={19} /></span><strong>{book.title}</strong><small>{count} {count === 1 ? 'entry' : 'entries'}</small><span className="book-card-arrow">→</span></button><button type="button" className="book-trash" aria-label={`Move ${book.title} to Trash`} onClick={() => trashItem(book)}><Trash2 size={14} /> Move to Trash</button></div>
             })}{!rootBooks.length && <div className="books-empty"><BookOpen size={22} /><h2>Your library is ready</h2><p>Create a book to collect pages, chapters, and code notes in one place.</p><button className="workspace-primary" type="button" onClick={() => addBook(null)}><Plus size={16} /> Create your first book</button></div>}</div>
+          {bookMenu}
           </section>
         ) : view === 'study' ? (
           <StudyView
@@ -1027,6 +1030,7 @@ export default function App() {
               {childBooks.length > 0 && <div className="book-page-list" data-group="books">{childBooks.map((book) => <button type="button" key={book.id} onClick={() => { setActiveId(book.id); go('notes') }}><BookOpen size={15} /><span>{book.title}</span><small>Book →</small></button>)}</div>}
               <div className="book-page-list">{bookPages.map((page) => <button type="button" key={page.id} onClick={() => { setActiveId(page.id); go('notes') }}><FilePlus2 size={15} /><span>{page.title}</span><small>Open page →</small></button>)}{!bookPages.length && !childBooks.length && <p className="book-pages-empty">This book is empty. Add a page or another book to start the first chapter.</p>}</div>
             </section>}
+            <button type="button" className="note-trash" onClick={() => trashItem(active)}><Trash2 size={15} /> Move to Trash</button>
             <ExportNote title={active.title} content={active.content} pages={active.kind === 'book' ? pagesUnder(active.id) : undefined} />
             <Editor key={active.id} pageId={active.id} content={visiblePageBody(active)} onChange={change} />
           </section>
@@ -1049,8 +1053,8 @@ export default function App() {
       {confirming && active && (
         <div className="overlay">
           <div className="math-dialog" role="alertdialog" aria-label="Delete note">
-            <p>Delete "{active.title}"? This cannot be undone.</p>
-            <button onClick={remove}>Delete</button>{' '}
+            <p>Delete "{active.title}"? You can restore it from Trash.</p>
+            <button onClick={remove}>Move to Trash</button>{' '}
             <button autoFocus onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </div>

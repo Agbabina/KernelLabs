@@ -32,26 +32,26 @@
   --t-fast: 140ms;
   --t-med: 240ms;
   --t-theme: 300ms;
-  --editor-font: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
-  --code-font: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
-  --hand-font: 'Caveat', 'Plus Jakarta Sans', cursive;
+  --editor-font: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
+  --code-font: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --hand-font: 'Caveat', 'Plus Jakarta Sans Variable', cursive;
 
-  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-family: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
 }
 
 /* Local font files first — no external requests, work offline.
    Any .ttf dropped into public/fonts/ wins; otherwise the bundled
    self-hosted woff2 from node_modules is used. */
 @font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: local('Plus Jakarta Sans'), url('/fonts/PlusJakartaSans.ttf') format('truetype'), url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  font-family: 'Plus Jakarta Sans Variable';
+  src: local('Plus Jakarta Sans Variable'), url('/fonts/PlusJakartaSans.ttf') format('truetype'), url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'JetBrains Mono';
-  src: local('JetBrains Mono'), url('/fonts/JetBrainsMono.ttf') format('truetype'), url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+  font-family: 'JetBrains Mono Variable';
+  src: local('JetBrains Mono Variable'), url('/fonts/JetBrainsMono.ttf') format('truetype'), url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
   font-style: normal;
   font-weight: 100 800;
   font-display: swap;
@@ -72,8 +72,8 @@
 :root[data-font='mono'] { --editor-font: var(--code-font); }
 :root[data-font='hand'] { --editor-font: var(--hand-font); }
 :root[data-font='grotesk'] { --editor-font: 'Space Grotesk', sans-serif; }
-:root[data-font='excalidraw'] { --editor-font: 'Excalifont', 'Plus Jakarta Sans', cursive; }
-:root { --ui-font: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
+:root[data-font='excalidraw'] { --editor-font: 'Excalifont', 'Plus Jakarta Sans Variable', cursive; }
+:root { --ui-font: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif; }
 body, button, input, select, textarea { font-family: var(--ui-font); }
 :root[data-font='excalidraw'] .editor .tiptap { font-size: 1.08em; line-height: 1.72; }
 :root[data-font='serif'] .editor .tiptap { line-height: 1.75; }
@@ -915,7 +915,7 @@ math-field {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  font: 700 1em/1.2 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font: 700 1em/1.2 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
   letter-spacing: -0.03em;
 }
 .database-heading-input:hover, .database-heading-input:focus { border-color: var(--line); outline: none; }
@@ -2413,3 +2413,27 @@ button.primary, .study-card button.primary { padding: 8px 16px; border: 0; borde
   outline: 2px solid color-mix(in srgb, var(--accent) 72%, #8b7cff);
   outline-offset: 2px;
 }
+
+.note-menu { position: fixed; z-index: 100; display: grid; width: 180px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 18%); }
+.note-menu button { text-align: left; padding: 7px 10px; }
+.book-item { display: grid; gap: 4px; }
+.book-item > .book-trash { justify-self: end; color: var(--muted); }
+@media (hover: none) { .row .tree-trash { opacity: 1; pointer-events: auto; } }
+
+aside { overflow-y: auto; }
+.sidebar-nav, .sidebar-nav-group { flex: none; }
+summary.sidebar-nav-heading { cursor: pointer; }
+.note-trash { float: right; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+
+/* The chosen font applies to the whole app, not only the editor. */
+:root[data-font]:not([data-font='sans']) { --ui-font: var(--editor-font); }
+.sidebar-create { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sidebar-settings label { display: grid; gap: 4px; }
+.sidebar-settings select { width: 100%; }
+.sidebar-scroll { flex: none; overflow: visible; }
+.sidebar-settings label select { width: 100%; max-width: none; }
+.sidebar-nav button { height: 30px; }
+.sidebar-nav { gap: 4px; }
+.note-trash { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; cursor: pointer; }
+.note-trash:hover { color: #d04d50; border-color: currentColor; }
+.sidebar-settings { bottom: 0; margin-bottom: 0; background: var(--side); z-index: 2; }

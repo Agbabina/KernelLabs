@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { makePdf, pdfName } from '../solutions/pdf'
 import { downloadFile } from '../solutions/share'
 import { noteToHtml, noteToTex, texDocument } from './note'
@@ -13,6 +13,9 @@ export function ExportNote({ title, content, pages }: { title: string; content: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const holder = useRef<HTMLDivElement>(null)
+
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url) }, [preview])
 
   async function pdf() {
     setBusy(true)
@@ -33,7 +36,8 @@ export function ExportNote({ title, content, pages }: { title: string; content: 
     holder.current!.replaceChildren(sheet)
     try {
       await useCustomFont()
-      downloadFile(new File([await makePdf(sheet, look)], pdfName(title), { type: 'application/pdf' }))
+      const file = new File([await makePdf(sheet, look)], pdfName(title), { type: 'application/pdf' })
+      setPreview({ file, url: URL.createObjectURL(file) })
     } catch (e) {
       setError(`Could not make the PDF: ${e instanceof Error ? e.message : 'try again'}`)
     }
@@ -54,9 +58,18 @@ export function ExportNote({ title, content, pages }: { title: string; content: 
           if (file) saveCustomFont(file).then(() => setError(''), () => setError('That file is not a usable font'))
         }} /></label>
       )}
-      <button type="button" disabled={busy} onClick={() => void pdf()}>{busy ? 'Making PDF…' : 'Export PDF'}</button>
+      <button type="button" disabled={busy} onClick={() => void pdf()}>{busy ? 'Making PDF…' : 'Preview PDF'}</button>
       <button type="button" onClick={tex}>Export TeX</button>
       {error && <span role="alert" className="error">{error}</span>}
+      {preview && (
+        <div className="pdf-preview" role="dialog" aria-modal="true" aria-label="PDF preview" onKeyDown={(e) => { if (e.key === 'Escape') setPreview(null) }}>
+          <div>
+            <button type="button" autoFocus onClick={() => setPreview(null)}>Close</button>
+            <button type="button" onClick={() => downloadFile(preview.file)}>Download</button>
+          </div>
+          <iframe src={preview.url} title="PDF preview" />
+        </div>
+      )}
       <div className="sol-print" ref={holder} aria-hidden="true" />
     </div>
   )

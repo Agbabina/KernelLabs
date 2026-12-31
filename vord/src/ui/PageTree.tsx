@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, Database, FileText, BookOpen, Plus, Trash2 } from 'lucide-react'
+import { useNoteMenu } from './useNoteMenu'
 import type { Note } from '../storage/types'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set())
+  const { openMenu, menu } = useNoteMenu(onOpen, (id) => { setOpen(id, true); onAdd(id) }, onTrash)
   const visibleNotes = notes.filter((note) => note.kind !== 'database-row' && !note.deletedAt)
   const ids = new Set(visibleNotes.map((note) => note.id))
   const byId = new Map(notes.map((note) => [note.id, note]))
@@ -40,7 +42,7 @@ export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
       const open = !closed.has(note.id)
       return (
         <div key={note.id}>
-          <div className="row" data-active={note.id === activeId} style={{ '--depth': depth } as React.CSSProperties}>
+          <div className="row" onContextMenu={openMenu(note)} data-active={note.id === activeId} style={{ '--depth': depth } as React.CSSProperties}>
             <button className="small" disabled={!hasChildren} aria-label={open ? 'Collapse' : 'Expand'} aria-expanded={open} onClick={() => setOpen(note.id, !open)}>
               {hasChildren ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="row-leaf" />}
             </button>
@@ -56,5 +58,5 @@ export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
       )
     })
 
-  return <nav aria-label="Pages">{rows('', 0)}</nav>
+  return <nav aria-label="Pages">{rows('', 0)}{menu}</nav>
 }

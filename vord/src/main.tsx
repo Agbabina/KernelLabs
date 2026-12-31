@@ -1,3 +1,6 @@
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/jetbrains-mono'
+import '@fontsource/caveat'
 import '@excalidraw/excalidraw/index.css'
 import './fonts.css'
 import { createRoot } from 'react-dom/client'

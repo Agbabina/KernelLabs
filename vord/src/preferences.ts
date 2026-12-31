@@ -1,7 +1,7 @@
 export const FONTS = [
   ['sans', 'Plus Jakarta Sans'],
   ['grotesk', 'Space Grotesk'],
-  ['excalidraw', 'Excalifont (handwritten)'],
+  ['excalidraw', 'Excalifont'],
   ['mono', 'JetBrains Mono'],
   ['serif', 'Serif'],
   ['hand', 'Caveat (handwriting)'],
