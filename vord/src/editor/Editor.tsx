@@ -217,6 +217,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">
         <button type="button" title="Bold" aria-label="Bold" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></button>
         <button type="button" title="Italic" aria-label="Italic" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><em>I</em></button>
+        <button type="button" title="Highlight (Ctrl+Shift+M, or type ==text==)" aria-label="Highlight" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHighlight().run()}><mark>H</mark></button>
         <button type="button" title="Strikethrough" aria-label="Strikethrough" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleStrike().run()}><s>S</s></button>
         <button type="button" title="Inline code (Ctrl+E)" aria-label="Inline code" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleCode().run()}><code>{'</>'}</code></button>
         <span className="toolbar-divider" aria-hidden="true" />

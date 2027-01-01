@@ -2445,3 +2445,7 @@ summary.sidebar-nav-heading { cursor: pointer; }
 .find-bar input { flex: 1; }
 .find-hit { background: var(--code-selection); }
 .tiptap tr.find-hidden { display: none; }
+
+.tiptap mark { background: #ffe58a; color: #222; border-radius: 3px; padding: 0 2px; }
+.pins { margin-bottom: 8px; }
+.drop-hint { margin: 2px 8px; padding: 4px 0; font-size: 12px; color: var(--muted); }

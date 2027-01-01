@@ -53,6 +53,7 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
 
 export interface MathTarget { type: 'inlineMath' | 'blockMath'; pos: number; latex: string }
 
+import Highlight from '@tiptap/extension-highlight'
 import { Find } from './Find'
 
 export const createExtensions = (
@@ -62,6 +63,7 @@ export const createExtensions = (
   placeholder?: string,
 ) => [
   Find,
+  Highlight.extend({ addKeyboardShortcuts() { return { 'Mod-Shift-m': () => this.editor.commands.toggleHighlight() } } }),
     Callout,
     ProblemBlock,
     CustomBlock,

@@ -806,6 +806,11 @@ export default function App() {
           <button type="button" onClick={() => addBook(null)} title="New book"><BookOpen size={15} /><span>Book</span></button>
           <button type="button" onClick={addDatabase} title="New database"><DatabaseIcon size={15} /><span>Data</span></button>
         </div>
+        <div className="sidebar-scroll">
+        <section className="sidebar-library">
+          <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
+          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} onTrash={trashItem} onMove={(note, parentId) => update({ ...note, parentId, updatedAt: Date.now() })} />
+        </section>
         <nav className="sidebar-nav" aria-label="Workspace">
           <details className="sidebar-nav-group" open>
             <summary className="sidebar-nav-heading">Plan</summary>
@@ -814,13 +819,13 @@ export default function App() {
             <button aria-current={view === 'calendar' ? 'page' : undefined} onClick={() => go('calendar')}><CalendarDays size={16} /><span>Calendar</span></button>
             <button aria-current={view === 'goals' ? 'page' : undefined} onClick={() => go('goals')}><Target size={16} /><span>Goals</span></button>
           </details>
-          <details className="sidebar-nav-group" open>
+          <details className="sidebar-nav-group">
             <summary className="sidebar-nav-heading">Knowledge</summary>
             <button aria-current={view === 'books' ? 'page' : undefined} onClick={() => go('books')}><BookOpen size={16} /><span>Books</span>{rootBooks.length > 0 && <small>{rootBooks.length}</small>}</button>
             <button aria-current={view === 'graph' ? 'page' : undefined} onClick={() => go('graph')}><Waypoints size={16} /><span>Graph</span></button>
             <button aria-current={view === 'trash' ? 'page' : undefined} onClick={() => go('trash')}><Trash2 size={16} /><span>Trash</span>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length > 0 && <small>{notes.filter((note) => Boolean(note.deletedAt) && (!note.trashRootId || note.trashRootId === note.id)).length}</small>}</button>
           </details>
-          <details className="sidebar-nav-group" open>
+          <details className="sidebar-nav-group">
             <summary className="sidebar-nav-heading">Build & study</summary>
             <button aria-current={view === 'git' ? 'page' : undefined} onClick={() => go('git')}><GitBranch size={16} /><span>Source control</span></button>
             <button aria-current={view === 'pipelines' ? 'page' : undefined} onClick={() => go('pipelines')}><Code2 size={16} /><span>Pipelines</span></button>
@@ -828,11 +833,6 @@ export default function App() {
             <button aria-current={view === 'solutions' ? 'page' : undefined} onClick={() => go('solutions')}><span className="sidebar-tool-symbol">∑</span><span>Solutions</span></button>
           </details>
         </nav>
-        <div className="sidebar-scroll">
-        <section className="sidebar-library">
-          <div className="sidebar-section-heading"><span>Library</span><button type="button" aria-label="Create a page" onClick={() => create(null)}><Plus size={15} /></button></div>
-          <PageTree notes={notes} activeId={view === 'notes' ? activeId : ''} onOpen={(id) => { setActiveId(id); go('notes') }} onAdd={create} onTrash={trashItem} />
-        </section>
         <details className="sidebar-fold">
           <summary>Tasks for today</summary>
         <section className="sidebar-today" aria-label="Tasks for today">

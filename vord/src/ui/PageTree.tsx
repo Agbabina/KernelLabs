@@ -9,9 +9,29 @@ interface Props {
   onOpen: (id: string) => void
   onAdd: (parentId: string) => void
   onTrash: (note: Note) => void
+  onMove: (note: Note, parentId: string | null) => void
 }
 
-export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
+const DRAG = 'application/vord-page'
+const PINS = 'vord.pinnedPages'
+
+export function PageTree({ notes, activeId, onOpen, onAdd, onTrash, onMove }: Props) {
+  const [pins, setPins] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(PINS) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  function savePins(next: string[]) {
+    setPins(next)
+    try {
+      localStorage.setItem(PINS, JSON.stringify(next))
+    } catch {
+      // Pins then last only for this visit.
+    }
+  }
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const { openMenu, menu } = useNoteMenu(onOpen, (id) => { setOpen(id, true); onAdd(id) }, onTrash)
   const visibleNotes = notes.filter((note) => note.kind !== 'database-row' && !note.deletedAt)
@@ -36,13 +56,32 @@ export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
       return next
     })
 
+  /** Nest the dragged page under `parentId`, never inside itself. */
+  function move(id: string, parentId: string | null) {
+    const note = byId.get(id)
+    for (let at = parentId, seen = 0; at && seen <= notes.length; at = byId.get(at)?.parentId ?? null, seen++) {
+      if (at === id) return
+    }
+    if (note && (note.parentId ?? null) !== parentId) onMove(note, parentId)
+  }
+  const dropTarget = (onDrop: (id: string) => void) => ({
+    onDragOver: (event: React.DragEvent) => { if (event.dataTransfer.types.includes(DRAG)) event.preventDefault() },
+    onDrop: (event: React.DragEvent) => {
+      const id = event.dataTransfer.getData(DRAG)
+      if (!id) return
+      event.preventDefault()
+      event.stopPropagation()
+      onDrop(id)
+    },
+  })
+
   const rows = (parent: string, depth: number): React.ReactNode =>
     children.get(parent)?.map((note) => {
       const hasChildren = children.has(note.id)
       const open = !closed.has(note.id)
       return (
         <div key={note.id}>
-          <div className="row" onContextMenu={openMenu(note)} data-active={note.id === activeId} style={{ '--depth': depth } as React.CSSProperties}>
+          <div className="row" draggable onDragStart={(event) => event.dataTransfer.setData(DRAG, note.id)} {...dropTarget((id) => { setOpen(note.id, true); move(id, note.id) })} onContextMenu={openMenu(note)} data-active={note.id === activeId} style={{ '--depth': depth } as React.CSSProperties}>
             <button className="small" disabled={!hasChildren} aria-label={open ? 'Collapse' : 'Expand'} aria-expanded={open} onClick={() => setOpen(note.id, !open)}>
               {hasChildren ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="row-leaf" />}
             </button>
@@ -58,5 +97,20 @@ export function PageTree({ notes, activeId, onOpen, onAdd, onTrash }: Props) {
       )
     })
 
-  return <nav aria-label="Pages">{rows('', 0)}{menu}</nav>
+  return (
+    <nav aria-label="Pages">
+      <div className="pins" {...dropTarget((id) => { if (!pins.includes(id)) savePins([...pins, id]) })}>
+        {!visibleNotes.some((note) => pins.includes(note.id)) && <p className="drop-hint">Drag a page here to pin it</p>}
+        {visibleNotes.filter((note) => pins.includes(note.id)).map((note) => (
+          <div className="row" key={note.id} data-active={note.id === activeId}>
+            <button className="title" onClick={() => onOpen(note.id)}>★ <span>{note.title}</span></button>
+            <button className="small" aria-label={`Unpin ${note.title}`} onClick={() => savePins(pins.filter((id) => id !== note.id))}>×</button>
+          </div>
+        ))}
+      </div>
+      {rows('', 0)}
+      <div className="drop-hint" {...dropTarget((id) => move(id, null))}>Drop here for top level</div>
+      {menu}
+    </nav>
+  )
 }

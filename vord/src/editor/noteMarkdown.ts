@@ -19,6 +19,7 @@ export function noteMarkdown(node: JSONContent): string {
         if (mark.type === 'code') text = `\`${text}\``
         else if (mark.type === 'bold') text = `**${text}**`
         else if (mark.type === 'italic') text = `*${text}*`
+        else if (mark.type === 'highlight') text = `==${text}==`
         else if (mark.type === 'strike') text = `~~${text}~~`
       }
       return text
