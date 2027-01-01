@@ -30,7 +30,7 @@ test('renders LaTeX delimiters and fenced code blocks', () => {
 
 test('renders Obsidian callouts with nested Markdown and math', () => {
   const html = renderToStaticMarkup(
-    <>{renderMarkdown('> [!theorem] Pythagoras\\n>\\n> **Statement:** $a^2+b^2=c^2$\\n>\\n> - Used in right triangles')}</>,
+    <>{renderMarkdown('> [!theorem] Pythagoras\n>\n> **Statement:** $a^2+b^2=c^2$\n>\n> - Used in right triangles')}</>,
   )
   expect(html).toContain('pipeline-callout-theorem')
   expect(html).toContain('Pythagoras')
@@ -41,7 +41,7 @@ test('renders Obsidian callouts with nested Markdown and math', () => {
 
 test('supports Obsidian aliases and collapsed callouts', () => {
   const html = renderToStaticMarkup(
-    <>{renderMarkdown('> [!hint]- Try factoring\\n> This content is folded')}</>,
+    <>{renderMarkdown('> [!hint]- Try factoring\n> This content is folded')}</>,
   )
   expect(html).toContain('pipeline-callout-tip')
   expect(html).toContain('<details')
@@ -51,7 +51,7 @@ test('supports Obsidian aliases and collapsed callouts', () => {
 
 test('opens callouts marked with plus', () => {
   const html = renderToStaticMarkup(
-    <>{renderMarkdown('> [!note]+ Extra detail\\n> Visible by default')}</>,
+    <>{renderMarkdown('> [!note]+ Extra detail\n> Visible by default')}</>,
   )
   expect(html).toContain('<details open="">')
   expect(html).toContain('Visible by default')
