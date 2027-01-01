@@ -53,12 +53,15 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
 
 export interface MathTarget { type: 'inlineMath' | 'blockMath'; pos: number; latex: string }
 
+import { Find } from './Find'
+
 export const createExtensions = (
   editMath: (target: MathTarget) => void,
   pages: () => PagesApi,
   pageId: string,
   placeholder?: string,
 ) => [
+  Find,
     Callout,
     ProblemBlock,
     CustomBlock,

@@ -2,18 +2,38 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, t
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import type { NodeViewRendererProps } from '@tiptap/core'
 import type { Node as ProsemirrorNode } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import { codeCompletions, detectCodeLanguage, findDelimiterIssues, normalizeCodeLanguage } from './codeTools'
+import { cleanCode, runCode, RUNNABLE } from './runCode'
 import { findLanguage, LANGUAGE_OPTIONS } from './languages'
+
+/** Marks changes copied in from the note, so they are not written straight back. */
+const fromNote = Annotation.define<boolean>()
+const RECENT_KEY = 'vord.recentCodeLanguages'
+function recentLanguages(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+function rememberLanguage(id: string) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentLanguages().filter((other) => other !== id)].slice(0, 3)))
+  } catch {
+    // Storage can be unavailable; the selector still works.
+  }
+}
 
 const codeTheme = EditorView.theme({
   '&': { color: 'var(--text)', backgroundColor: 'var(--side)', fontSize: '13px' },
-  '.cm-content': { minHeight: '150px', padding: '12px 10px', fontFamily: 'var(--code-font)' },
+  '.cm-content': { padding: '8px 10px', fontFamily: 'var(--code-font)' },
   '.cm-gutters': { color: 'var(--muted)', backgroundColor: 'var(--side)', border: 'none' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--hover)' },
   '.cm-cursor': { borderLeftColor: 'var(--accent)' },
@@ -107,6 +127,8 @@ class CodeMirrorBlockView {
     this.select.setAttribute('contenteditable', 'false')
     const options: [string, string][] = [['', 'auto']]
     for (const { id, label } of LANGUAGE_OPTIONS) options.push([id, label])
+    const recent = recentLanguages()
+    options.splice(1, 0, ...recent.flatMap((id) => options.filter(([value]) => value === id).map(([value, label]): [string, string] => [value, `★ ${label}`])))
     for (const [value, label] of options) {
       const option = document.createElement('option')
       option.value = value
@@ -115,6 +137,7 @@ class CodeMirrorBlockView {
     }
     this.select.value = normalizeCodeLanguage(node.attrs.language)
     this.select.addEventListener('change', () => {
+      if (this.select.value) rememberLanguage(this.select.value)
       this.updateNodeAttributes({ language: this.select.value || null })
     })
 
@@ -139,7 +162,7 @@ class CodeMirrorBlockView {
           codeTheme,
           keymap.of(this.keymap()),
           EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return
+            if (!update.docChanged || update.transactions.some((tr) => tr.annotation(fromNote))) return
             this.pushToDocument()
           }),
         ],
@@ -147,7 +170,47 @@ class CodeMirrorBlockView {
     })
 
     this.applyLanguage()
-    this.dom.append(this.select, this.host)
+    const bar = document.createElement('div')
+    bar.className = 'code-actions'
+    bar.contentEditable = 'false'
+    const output = document.createElement('pre')
+    output.className = 'code-output'
+    output.contentEditable = 'false'
+    output.hidden = true
+    output.title = 'Click to close'
+    output.addEventListener('click', () => { output.hidden = true })
+    const button = (label: string, title: string, onClick: () => void) => {
+      const element = document.createElement('button')
+      element.type = 'button'
+      element.textContent = label
+      element.title = title
+      element.addEventListener('click', onClick)
+      bar.append(element)
+      return element
+    }
+    const run = button('Run', 'Run JavaScript, TypeScript, Python or C# (C# is sent to wandbox.org)', () => {
+      output.hidden = false
+      if (!RUNNABLE.has(this.language)) {
+        output.textContent = 'Run works with JavaScript, TypeScript, Python and C#.'
+        return
+      }
+      run.disabled = true
+      output.textContent = 'Running…'
+      void runCode(this.language, this.cm.state.doc.toString()).then((text) => {
+        output.textContent = text
+        run.disabled = false
+      })
+    })
+    button('Clean', 'Tidy spacing and indentation', () => {
+      this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: cleanCode(this.cm.state.doc.toString()) } })
+    })
+    bar.append(this.select)
+    this.dom.append(bar, this.host, output)
+
+    // A new, empty block starts in the language used last.
+    if (recent[0] && !node.textContent && !node.attrs.language) {
+      queueMicrotask(() => this.updateNodeAttributes({ language: recent[0] }))
+    }
     // A handle for tests and debugging.
     ;(this.dom as HTMLDivElement & { cm?: EditorView }).cm = this.cm
     this.dom.addEventListener('mousedown', this.onMouseDown, true)
@@ -287,7 +350,7 @@ class CodeMirrorBlockView {
 
     const text = node.textContent
     if (text !== this.cm.state.doc.toString() && !this.cm.hasFocus) {
-      this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: text } })
+      this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: text }, annotations: fromNote.of(true) })
     }
 
     this.applyLanguage()

@@ -764,7 +764,7 @@ main { overflow: auto; scroll-behavior: smooth; }
   transition: opacity var(--t-fast) ease, border-color var(--t-fast) ease;
 }
 .code-block:hover select, .code-block select:focus { opacity: 1; }
-.code-editor .cm-editor { min-height: 150px; border-radius: 8px; overflow: hidden; }
+.code-editor .cm-editor { min-height: 38px; border-radius: 8px; overflow: hidden; }
 .code-editor .cm-content { padding-top: 36px; }
 .cm-tooltip {
   color: var(--text);
@@ -2437,3 +2437,11 @@ summary.sidebar-nav-heading { cursor: pointer; }
 .note-trash { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; cursor: pointer; }
 .note-trash:hover { color: #d04d50; border-color: currentColor; }
 .sidebar-settings { bottom: 0; margin-bottom: 0; background: var(--side); z-index: 2; }
+
+.code-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.code-actions select { position: static; }
+.code-output { max-height: 240px; overflow: auto; white-space: pre-wrap; cursor: pointer; }
+.find-bar { display: flex; gap: 6px; margin: 6px 0; }
+.find-bar input { flex: 1; }
+.find-hit { background: var(--code-selection); }
+.tiptap tr.find-hidden { display: none; }

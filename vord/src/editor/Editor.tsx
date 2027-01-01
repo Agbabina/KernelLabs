@@ -1,4 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
+import { ClipboardCopy } from 'lucide-react'
+import { FindBar } from './FindBar'
+import { noteMarkdown } from './noteMarkdown'
 import { Selection } from '@tiptap/pm/state'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -39,6 +42,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
   const [focusMode, setFocusMode] = useState(false)
   const [wrap, setWrap] = useState<HTMLDivElement | null>(null)
   const [typewriter, setTypewriter] = useState(false)
+  const [noteCopied, setNoteCopied] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
   const [handwriting, setHandwriting] = useState(false)
@@ -175,6 +179,17 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     else { editor?.commands.focus(undefined, { scrollIntoView: false }); restoreScroll.current() }
   }
 
+  async function copyNote() {
+    if (!editor) return
+    try {
+      await navigator.clipboard.writeText(noteMarkdown(editor.getJSON()))
+      setNoteCopied(true)
+      window.setTimeout(() => setNoteCopied(false), 1400)
+    } catch {
+      // Clipboard access can be refused; leave the button unchanged.
+    }
+  }
+
   function addBlock(value: string) {
     const chain = editor?.chain().focus()
     if (!chain) return
@@ -212,6 +227,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
+        <button type="button" title="Copy note as Markdown for an LLM" onClick={() => void copyNote()}><ClipboardCopy size={14} aria-hidden="true" /> {noteCopied ? 'Copied' : 'Copy for AI'}</button>
         <button type="button" className={typewriter ? 'toolbar-active' : undefined} title="Keep the writing line centred while you type" aria-label="Toggle typewriter mode" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>⌖ Typewriter</button>
         <button type="button" className={chatOpen ? 'toolbar-active' : undefined} title="Ask a question about this note" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>
         <select
@@ -241,6 +257,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
           ))}
         </div>
       )}
+      {editor && <FindBar editor={editor} />}
       <div className="editor-wrap" ref={setWrap} {...dropHandlers(editor)}>
         <EditorContent editor={editor} className="editor" />
         {editor && <BlockHandle editor={editor} wrap={wrap} />}
