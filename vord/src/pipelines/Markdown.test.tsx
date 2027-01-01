@@ -44,5 +44,6 @@ test('supports Obsidian callout aliases and collapsed callouts', () => {
   )
   expect(html).toContain('pipeline-callout-tip')
   expect(html).toContain('Try factoring')
-  expect(html).not.toContain('This content is folded')
+  expect(html).toContain('<details')
+  expect(html).toContain('This content is folded')
 })
