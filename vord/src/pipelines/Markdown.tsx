@@ -147,7 +147,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       continue
     }
 
-    const calloutHeader = line.match(/^>\\s*\\[!([\\w-]+)\\]([+-])?\\s*(.*)$/)
+    const calloutHeader = line.match(/^>\s*\[!([\w-]+)\]([+-])?\s*(.*)$/)
     if (calloutHeader) {
       const [, rawType, fold, rawTitle] = calloutHeader
       const aliases: Record<string, string> = {
@@ -166,14 +166,14 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       const title = rawTitle.trim() || type[0].toUpperCase() + type.slice(1)
       const body: string[] = []
       index++
-      while (index < lines.length && /^>\\s?/.test(lines[index])) {
-        body.push(lines[index].replace(/^>\\s?/, ''))
+      while (index < lines.length && /^>\s?/.test(lines[index])) {
+        body.push(lines[index].replace(/^>\s?/, ''))
         index++
       }
-      const content = <div className="pipeline-callout-body">{renderMarkdown(body.join('\\n'))}</div>
+      const content = <div className="pipeline-callout-body">{renderMarkdown(body.join('\n'))}</div>
       const heading = <div className="pipeline-callout-heading"><span className="pipeline-callout-mark" aria-hidden="true">◆</span><strong>{renderInline(title)}</strong></div>
       blocks.push(
-        <aside key={`callout-${blocks.length}`} className={`pipeline-callout pipeline-callout-${type}`} data-callout={type}>
+        <aside key={\`callout-\${blocks.length}\`} className={\`pipeline-callout pipeline-callout-\${type}\`} data-callout={type}>
           {fold
             ? <details open={fold === '+'}><summary>{heading}</summary>{content}</details>
             : <>{heading}{content}</>}
