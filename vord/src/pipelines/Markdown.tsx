@@ -147,6 +147,34 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       continue
     }
 
+    const calloutHeader = line.match(/^>\\s*\\[!(\\w+)\\]([+-])?\\s*(.*)$/)
+    if (calloutHeader) {
+      const [, rawType, fold, rawTitle] = calloutHeader
+      const knownTypes = new Set(['note', 'abstract', 'tip', 'important', 'success', 'question', 'warning', 'danger', 'bug', 'example', 'todo', 'quote', 'definition', 'theorem', 'proof'])
+      const aliases: Record<string, string> = { info: 'note', summary: 'abstract', tldr: 'abstract', hint: 'tip', check: 'success', done: 'success', help: 'question', faq: 'question', caution: 'warning', attention: 'warning', error: 'danger', failure: 'danger', fail: 'danger', cite: 'quote' }
+      const requestedType = rawType.toLowerCase()
+      const type = knownTypes.has(requestedType) ? requestedType : aliases[requestedType] ?? 'note'
+      const body: string[] = []
+      index++
+      while (index < lines.length && /^>\\s?/.test(lines[index])) {
+        body.push(lines[index].replace(/^>\\s?/, ''))
+        index++
+      }
+      const title = rawTitle.trim() || type[0].toUpperCase() + type.slice(1)
+      const collapsible = fold !== undefined
+      blocks.push(
+        <aside key={`callout-${blocks.length}`} className={`pipeline-callout pipeline-callout-${type}`} data-callout={type}>
+          <div className="pipeline-callout-heading">
+            <span className="pipeline-callout-mark" aria-hidden="true">◆</span>
+            <strong>{renderInline(title)}</strong>
+            {collapsible && <span className="pipeline-callout-fold">{fold === '-' ? 'Collapsed in source' : 'Expandable callout'}</span>}
+          </div>
+          {fold !== '-' && <div className="pipeline-callout-body">{renderMarkdown(body.join('\\n'))}</div>}
+        </aside>,
+      )
+      continue
+    }
+
     if (/^>\s?/.test(line)) {
       const quote: ReactNode[] = []
       while (index < lines.length && /^>\s?/.test(lines[index])) {
