@@ -31,11 +31,23 @@ jobs:
       - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - run: npm run tauri android init -- --ci --skip-targets-install
       - run: npm run tauri icon app-icon.svg
-      - run: npm run tauri android build -- --debug --apk --target aarch64
+      - run: npm run tauri android build -- --apk --target aarch64
+      - name: Sign the APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" || { echo "Add the ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/vord.jks"
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)"
+          "$TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/vord.jks" --ks-key-alias vord --ks-pass env:PASS --out vord.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" verify vord.apk
       - uses: actions/upload-artifact@v4
         with:
           name: vord-android-apk
-          path: vord/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: vord/vord.apk
           if-no-files-found: error
 
   windows:
