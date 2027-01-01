@@ -173,7 +173,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       const content = <div className="pipeline-callout-body">{renderMarkdown(body.join('\n'))}</div>
       const heading = <div className="pipeline-callout-heading"><span className="pipeline-callout-mark" aria-hidden="true">◆</span><strong>{renderInline(title)}</strong></div>
       blocks.push(
-        <aside key={\`callout-\${blocks.length}\`} className={\`pipeline-callout pipeline-callout-\${type}\`} data-callout={type}>
+        <aside key={`callout-${blocks.length}`} className={`pipeline-callout pipeline-callout-${type}`} data-callout={type}>
           {fold
             ? <details open={fold === '+'}><summary>{heading}</summary>{content}</details>
             : <>{heading}{content}</>}
