@@ -269,3 +269,31 @@
   color: var(--muted);
   opacity: .7;
 }
+
+
+/* Obsidian-style callouts in rendered Markdown output. */
+.pipeline-callout {
+  --pipeline-callout-color: var(--accent);
+  margin: 12px 0;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--pipeline-callout-color) 30%, var(--line));
+  border-left: 3px solid var(--pipeline-callout-color);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--pipeline-callout-color) 7%, var(--side));
+}
+.pipeline-callout-note { --pipeline-callout-color: #3b82f6; }
+.pipeline-callout-abstract, .pipeline-callout-example, .pipeline-callout-definition { --pipeline-callout-color: #06b6d4; }
+.pipeline-callout-tip, .pipeline-callout-proof, .pipeline-callout-success { --pipeline-callout-color: #22a06b; }
+.pipeline-callout-important, .pipeline-callout-theorem { --pipeline-callout-color: #8b5cf6; }
+.pipeline-callout-question, .pipeline-callout-warning, .pipeline-callout-todo { --pipeline-callout-color: #d69e26; }
+.pipeline-callout-danger, .pipeline-callout-bug { --pipeline-callout-color: #e05252; }
+.pipeline-callout-quote { --pipeline-callout-color: #8b8b8b; }
+.pipeline-callout-heading { display: flex; align-items: center; gap: 8px; color: var(--pipeline-callout-color); }
+.pipeline-callout-mark { font-size: 10px; }
+.pipeline-callout-body { margin-top: 7px; color: var(--text); }
+.pipeline-callout-body > :first-child { margin-top: 0; }
+.pipeline-callout-body > :last-child { margin-bottom: 0; }
+.pipeline-callout details > summary { cursor: pointer; list-style: none; }
+.pipeline-callout details > summary::-webkit-details-marker { display: none; }
+.pipeline-callout details > summary .pipeline-callout-heading { display: inline-flex; }
+.pipeline-callout details[open] > summary { margin-bottom: 7px; }
