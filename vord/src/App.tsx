@@ -1,3 +1,4 @@
+import { API_BASE } from './apiBase'
 import type { JSONContent } from '@tiptap/core'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Check, Code2, FilePlus2, GitBranch, Plus, Search, Sparkles, SquareCheckBig, Target, Waypoints, Trash2, Database as DatabaseIcon, RotateCcw } from 'lucide-react'
@@ -597,7 +598,7 @@ export default function App() {
       if (card.type === 'ask') {
         let response: Response
         try {
-          response = await fetch('http://localhost:8080/api/ai/run', {
+          response = await fetch(`${API_BASE}/api/ai/run`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -608,7 +609,7 @@ export default function App() {
             }),
           })
         } catch {
-          throw new Error('AI service unreachable. Check that it is running on localhost:8080.')
+          throw new Error('AI service unreachable. Check your connection and try again.')
         }
         if (!response.ok) {
           let detail = ''

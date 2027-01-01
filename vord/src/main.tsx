@@ -11,7 +11,11 @@ import './styles.css'
 import './flowly.css'
 import './styles-editor.css'
 import './landing/landing.css'
+import './mobile.css'
 import { MathAssist } from './MathAssist'
+import { registerOffline } from './offline'
+
+registerOffline()
 
 createRoot(document.getElementById('root')!).render(
   <>

@@ -4,11 +4,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +35,7 @@ public class FreeModelRouter {
     private static final String NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
     private static final String OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
-    private final RestClient client = RestClient.create();
+    private final RestClient client = RestClient.builder().requestFactory(timeouts()).build();
     private final List<Provider> providers;
 
     public FreeModelRouter(
@@ -46,6 +48,13 @@ public class FreeModelRouter {
                 new Provider("NVIDIA-1", NVIDIA_URL, nvidiaKey1, "nvidia/nemotron-3.5-super-vl-120b-a12b"),
                 new Provider("NVIDIA-2", NVIDIA_URL, nvidiaKey2, "z-ai/glm-5.3"),
                 new Provider("OpenRouter", OPENROUTER_URL, openRouterKey, "openrouter/free"));
+    }
+
+    private static SimpleClientHttpRequestFactory timeouts() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(90));
+        return factory;
     }
 
     /** Used by the existing study pipeline, preserving its action-specific system prompt. */

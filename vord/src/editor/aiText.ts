@@ -1,3 +1,4 @@
+import { API_BASE } from '../apiBase'
 import type { JSONContent } from '@tiptap/core'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import type { PageRef } from './pages'
@@ -106,13 +107,13 @@ export function textToBlocks(text: string, pages: PageRef[] = []): JSONContent[]
 export async function askAi(prompt: string, action: string, input: string): Promise<string> {
   let response: Response
   try {
-    response = await fetch('http://localhost:8080/api/ai/run', {
+    response = await fetch(`${API_BASE}/api/ai/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt, action, inputs: [input], studyLevel: 'intermediate' }),
     })
   } catch {
-    throw new Error('AI service unreachable. Check that it is running on localhost:8080.')
+    throw new Error('AI service unreachable. Check your connection and try again.')
   }
   const body = await response.json().catch(() => null) as { output?: unknown; detail?: string; message?: string } | null
   if (!response.ok) throw new Error(body?.detail || body?.message || `AI service returned HTTP ${response.status}.`)
