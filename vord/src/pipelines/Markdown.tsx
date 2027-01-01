@@ -147,6 +147,41 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       continue
     }
 
+    const calloutHeader = line.match(/^>\\s*\\[!([\\w-]+)\\]([+-])?\\s*(.*)$/)
+    if (calloutHeader) {
+      const [, rawType, fold, rawTitle] = calloutHeader
+      const aliases: Record<string, string> = {
+        info: 'note', summary: 'abstract', tldr: 'abstract', hint: 'tip',
+        check: 'success', done: 'success', help: 'question', faq: 'question',
+        caution: 'warning', attention: 'warning', error: 'danger',
+        failure: 'danger', fail: 'danger', cite: 'quote',
+      }
+      const requestedType = rawType.toLowerCase()
+      const supported = new Set([
+        'note', 'abstract', 'tip', 'important', 'success', 'question',
+        'warning', 'danger', 'bug', 'example', 'todo', 'quote',
+        'definition', 'theorem', 'proof',
+      ])
+      const type = supported.has(requestedType) ? requestedType : aliases[requestedType] ?? 'note'
+      const title = rawTitle.trim() || type[0].toUpperCase() + type.slice(1)
+      const body: string[] = []
+      index++
+      while (index < lines.length && /^>\\s?/.test(lines[index])) {
+        body.push(lines[index].replace(/^>\\s?/, ''))
+        index++
+      }
+      const content = <div className="pipeline-callout-body">{renderMarkdown(body.join('\\n'))}</div>
+      const heading = <div className="pipeline-callout-heading"><span className="pipeline-callout-mark" aria-hidden="true">◆</span><strong>{renderInline(title)}</strong></div>
+      blocks.push(
+        <aside key={`callout-${blocks.length}`} className={`pipeline-callout pipeline-callout-${type}`} data-callout={type}>
+          {fold
+            ? <details open={fold === '+'}><summary>{heading}</summary>{content}</details>
+            : <>{heading}{content}</>}
+        </aside>,
+      )
+      continue
+    }
+
     if (/^>\s?/.test(line)) {
       const quote: ReactNode[] = []
       while (index < lines.length && /^>\s?/.test(lines[index])) {
