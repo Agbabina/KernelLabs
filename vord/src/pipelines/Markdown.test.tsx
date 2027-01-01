@@ -26,3 +26,23 @@ test('renders LaTeX delimiters and fenced code blocks', () => {
   expect(html).toContain('<span class="hljs-built_in">print</span>')
   expect(html).toContain('<span class="hljs-string">&quot;hello&quot;</span>')
 })
+
+test('renders Obsidian callouts with type, title, and nested Markdown body', () => {
+  const html = renderToStaticMarkup(
+    <>{renderMarkdown('> [!theorem] Pythagoras\\n>\\n> **Statement:** $a^2+b^2=c^2$\\n>\\n> - Used in right triangles')}</>,
+  )
+  expect(html).toContain('pipeline-callout-theorem')
+  expect(html).toContain('Pythagoras')
+  expect(html).toContain('<strong>Statement:</strong>')
+  expect(html).toContain('katex')
+  expect(html).toContain('<ul>')
+})
+
+test('supports Obsidian callout aliases and collapsed callouts', () => {
+  const html = renderToStaticMarkup(
+    <>{renderMarkdown('> [!hint]- Try factoring\\n> This content is folded')}</>,
+  )
+  expect(html).toContain('pipeline-callout-tip')
+  expect(html).toContain('Try factoring')
+  expect(html).not.toContain('This content is folded')
+})
