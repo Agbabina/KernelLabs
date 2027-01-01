@@ -1,3 +1,4 @@
+import { Tour } from './ui/Tour'
 import '@fontsource-variable/plus-jakarta-sans'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource/caveat'
@@ -19,7 +20,7 @@ registerOffline()
 
 createRoot(document.getElementById('root')!).render(
   <>
-    <App />
+    <><App /><Tour /></>
     <MathAssist />
   </>
 )

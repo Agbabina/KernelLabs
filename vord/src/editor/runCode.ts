@@ -9,20 +9,26 @@ onmessage=async(e)=>{try{await new (Object.getPrototypeOf(async()=>{}).construct
 const PY_WORKER = `importScripts('https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js');
 onmessage=async(e)=>{const out=[];try{const py=await loadPyodide();py.setStdout({batched:(s)=>out.push(s)});py.setStderr({batched:(s)=>out.push(s)});await py.runPythonAsync(e.data)}catch(x){out.push(String(x))}postMessage(out.join('\\n'))}`
 
+// The frame has its own empty origin, so code in it cannot read the app's notes or storage.
+const FRAME = `<script>onmessage=(e)=>{const w=new Worker(URL.createObjectURL(new Blob([e.data.script])));w.onmessage=(m)=>parent.postMessage(m.data,'*');w.onerror=(x)=>parent.postMessage(x.message||'Could not start the runner.','*');w.postMessage(e.data.code)}<\/script>`
+
 function inWorker(script: string, code: string, timeout: number): Promise<string> {
-  const url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }))
-  const worker = new Worker(url)
+  const frame = document.createElement('iframe')
+  frame.setAttribute('sandbox', 'allow-scripts')
+  frame.hidden = true
   return new Promise((resolve) => {
     const done = (text: string) => {
       clearTimeout(timer)
-      worker.terminate()
-      URL.revokeObjectURL(url)
+      window.removeEventListener('message', receive)
+      frame.remove()
       resolve(text || '(no output)')
     }
+    const receive = (e: MessageEvent) => { if (e.source === frame.contentWindow) done(String(e.data)) }
     const timer = setTimeout(() => done('Stopped: took too long.'), timeout)
-    worker.onmessage = (e) => done(e.data)
-    worker.onerror = (e) => done(e.message || 'Could not start the runner.')
-    worker.postMessage(code)
+    window.addEventListener('message', receive)
+    frame.onload = () => frame.contentWindow?.postMessage({ script, code }, '*')
+    frame.srcdoc = FRAME
+    document.body.append(frame)
   })
 }
 

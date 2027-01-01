@@ -90,6 +90,11 @@ export function PageTree({ notes, activeId, onOpen, onAdd, onTrash, onMove }: Pr
               <span>{note.title}</span>
             </button>
             <button className="small add" aria-label={`Add page inside ${note.title}`} title="Add inside" onClick={() => { setOpen(note.id, true); onAdd(note.id) }}><Plus size={13} /></button>
+            <select className="tree-move" aria-label={`Move ${note.title} to`} title="Move to" value="" onChange={(event) => move(note.id, event.target.value === 'top' ? null : event.target.value)}>
+              <option value="" disabled>⇄</option>
+              <option value="top">Top level</option>
+              {visibleNotes.filter((other) => other.id !== note.id).map((other) => <option key={other.id} value={other.id}>{other.title}</option>)}
+            </select>
             <button className="small tree-trash" aria-label={`Move ${note.title} to Trash`} title="Move to Trash" onClick={() => onTrash(note)}><Trash2 size={13} /></button>
           </div>
           {open && rows(note.id, depth + 1)}
