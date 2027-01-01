@@ -162,14 +162,18 @@ export function renderMarkdown(markdown: string): ReactNode[] {
       }
       const title = rawTitle.trim() || type[0].toUpperCase() + type.slice(1)
       const collapsible = fold !== undefined
+      const heading = (
+        <div className="pipeline-callout-heading">
+          <span className="pipeline-callout-mark" aria-hidden="true">◆</span>
+          <strong>{renderInline(title)}</strong>
+        </div>
+      )
+      const content = <div className="pipeline-callout-body">{renderMarkdown(body.join('\\n'))}</div>
       blocks.push(
         <aside key={`callout-${blocks.length}`} className={`pipeline-callout pipeline-callout-${type}`} data-callout={type}>
-          <div className="pipeline-callout-heading">
-            <span className="pipeline-callout-mark" aria-hidden="true">◆</span>
-            <strong>{renderInline(title)}</strong>
-            {collapsible && <span className="pipeline-callout-fold">{fold === '-' ? 'Collapsed in source' : 'Expandable callout'}</span>}
-          </div>
-          {fold !== '-' && <div className="pipeline-callout-body">{renderMarkdown(body.join('\\n'))}</div>}
+          {collapsible
+            ? <details open={fold === '+'}><summary>{heading}</summary>{content}</details>
+            : <>{heading}{content}</>}
         </aside>,
       )
       continue
