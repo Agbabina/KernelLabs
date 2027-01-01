@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import { ClipboardCopy } from 'lucide-react'
+import { ACCEPT, fileToHtml } from '../files/toHtml'
 import { FindBar } from './FindBar'
 import { noteMarkdown } from './noteMarkdown'
 import { Selection } from '@tiptap/pm/state'
@@ -190,6 +191,16 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
     }
   }
 
+  async function importFile(file: File) {
+    try {
+      const html = await fileToHtml(file)
+      if (!html) return window.alert('No text was found. Scanned PDFs are pictures, so they cannot be imported.')
+      editor?.chain().focus('end').insertContent(html).run()
+    } catch {
+      window.alert('That file could not be read.')
+    }
+  }
+
   function addBlock(value: string) {
     const chain = editor?.chain().focus()
     if (!chain) return
@@ -228,6 +239,7 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
+        <label className="import-file">Import<input type="file" accept={ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} /></label>
         <button type="button" title="Copy note as Markdown for an LLM" onClick={() => void copyNote()}><ClipboardCopy size={14} aria-hidden="true" /> {noteCopied ? 'Copied' : 'Copy for AI'}</button>
         <button type="button" className={typewriter ? 'toolbar-active' : undefined} title="Keep the writing line centred while you type" aria-label="Toggle typewriter mode" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>⌖ Typewriter</button>
         <button type="button" className={chatOpen ? 'toolbar-active' : undefined} title="Ask a question about this note" aria-pressed={chatOpen} onClick={() => setChatOpen((value) => !value)}>Chat</button>

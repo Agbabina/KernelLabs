@@ -2449,3 +2449,6 @@ summary.sidebar-nav-heading { cursor: pointer; }
 .tiptap mark { background: #ffe58a; color: #222; border-radius: 3px; padding: 0 2px; }
 .pins { margin-bottom: 8px; }
 .drop-hint { margin: 2px 8px; padding: 4px 0; font-size: 12px; color: var(--muted); }
+
+.database-files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.import-file { cursor: pointer; padding: 4px 8px; }

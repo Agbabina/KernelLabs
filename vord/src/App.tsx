@@ -1011,6 +1011,19 @@ export default function App() {
             onTrashRow={trashRow}
             onRestoreRow={restoreRow}
             onDeleteRow={deleteRowPermanently}
+            onImport={([head, ...body]) => {
+              const props = [...(active.databaseProperties ?? (active.databaseType === 'tasks' ? TASK_PROPERTIES : BASE_PROPERTIES))]
+              const keys = head.slice(1).map((name) => {
+                let found = props.find((p) => p.name.toLowerCase() === name.trim().toLowerCase())
+                if (!found) props.push((found = { key: crypto.randomUUID(), name: name.trim() || 'Column', type: 'text' }))
+                return found.key
+              })
+              update({ ...active, databaseProperties: props, updatedAt: Date.now() })
+              saveCapture(body.map((cells) => ({
+                ...blank(active.id, cells[0] || 'Untitled'), kind: 'database-row' as const, databaseId: active.id,
+                properties: Object.fromEntries(keys.map((key, i) => [key, cells[i + 1] ?? ''])),
+              })))
+            }}
             onAddProperty={(property) => update({
               ...active,
               databaseProperties: [...(active.databaseProperties ?? (active.databaseType === 'tasks' ? TASK_PROPERTIES : BASE_PROPERTIES)), property],

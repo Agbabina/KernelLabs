@@ -3,6 +3,8 @@ import { CalendarDays, Clock, Columns3, ListTodo, Plus, RotateCcw, Table2, Trash
 import type { DatabaseProperty, Note } from '../storage/types'
 import { Choice } from './Choice'
 import { QuickTask, type QuickAdd } from './QuickTask.tsx'
+import { parseCsv } from '../files/csv'
+import { exportTable } from '../files/database'
 import { filterAndSortRows, type PrioritySort } from './databaseRows'
 import { BoardView, CalendarView, TimeBlockView } from './PlanningViews'
 import { fadeUp } from './motion'
@@ -41,6 +43,7 @@ interface Props {
   onRestoreRow: (note: Note) => void
   onDeleteRow?: (note: Note) => void
   onAddProperty: (property: DatabaseProperty) => void
+  onImport: (table: string[][]) => void
 }
 
 function colorIndex(seed: string): number {
@@ -69,7 +72,18 @@ function propertyColor(type: DatabaseProperty['type'], value: string, rowId: str
   return COLORS[colorIndex(`${rowId}:${value}`)]
 }
 
-export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onQuickAdd, onTrashRow, onRestoreRow, onDeleteRow, onAddProperty }: Props) {
+export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, onQuickAdd, onTrashRow, onRestoreRow, onDeleteRow, onAddProperty, onImport }: Props) {
+  const columns = database.databaseProperties ?? DEFAULT_PROPERTIES
+  const table = () => [['Title', ...columns.map((c) => c.name)], ...rows.map((r) => [r.title, ...columns.map((c) => r.properties?.[c.key] ?? '')])]
+  async function importTable(file: File) {
+    try {
+      const data = file.name.toLowerCase().endsWith('.pdf') ? await (await import('../files/pdf')).pdfLines(file) : parseCsv(await file.text())
+      if (data.length < 2) return window.alert('No table rows were found in that file.')
+      if (window.confirm(`Add ${data.length - 1} rows? The first line is used as column names.`)) onImport(data)
+    } catch {
+      window.alert('That file could not be read.')
+    }
+  }
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sort, setSort] = useState<PrioritySort>('high')
@@ -150,6 +164,11 @@ export function DatabaseView({ database, rows, trashedRows, onUpdate, onAddRow, 
 
   return (
     <section className="database-view" aria-label={`${database.title} database`}>
+      <div className="database-files">
+        <label>Import CSV or PDF <input type="file" accept=".csv,.pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importTable(f); e.target.value = '' }} /></label>
+        <button type="button" onClick={() => void exportTable(database.title || 'database', table(), 'csv')}>Export CSV</button>
+        <button type="button" onClick={() => void exportTable(database.title || 'database', table(), 'pdf')}>Export PDF</button>
+      </div>
       <header className="database-header">
         <div>
           <p className="database-eyebrow">{isTaskDatabase ? 'TASK DATABASE' : 'DATABASE'}</p>
