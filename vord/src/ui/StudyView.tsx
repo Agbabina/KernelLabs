@@ -1,3 +1,4 @@
+import { PackShelf } from './PackShelf'
 import { useEffect, useState } from 'react'
 import { renderMarkdown } from '../pipelines/Markdown'
 import { dueCards } from '../study/review'
@@ -67,9 +68,7 @@ export function StudyView({ todos, onUpdate, onAddTodo, onOpenTasks, onOpenPipel
               onSave={(exam) => { change({ ...library, exams: upsert(library.exams, exam) }); setWriting(null) }} />
           : <QuestionWriter key={writing} kind="quiz" start={(tab === 'CBTs' ? library.cbts ?? [] : library.quizzes).find((item) => item.id === writing)} onCancel={() => setWriting(null)}
               onSave={(quiz) => { change(tab === 'CBTs' ? { ...library, cbts: upsert(library.cbts ?? [], quiz) } : { ...library, quizzes: upsert(library.quizzes, quiz) }); setWriting(null) }} />)}
-      {tab === 'Flashcards' && (library.cards.length
-        ? <Flashcards library={library} onChange={change} />
-        : empty('No flashcards yet. Run a Flashcards card to make some.'))}
+      {tab === 'Flashcards' && <Flashcards library={library} onChange={change} />}
       {tab === 'Quizzes' && (library.quizzes.length
         ? library.quizzes.map((quiz) => (
           <div key={quiz.id} className="study-item">
@@ -140,6 +139,7 @@ function Flashcards({ library, onChange }: { library: Library; onChange: (next: 
 
   return (
     <>
+      <PackShelf library={library} onChange={onChange} />
       <div className="plan-toolbar">
         <input aria-label="Search flashcards" placeholder="Search flashcards…" value={query} onChange={(event) => setQuery(event.target.value)} />
         <button type="button" onClick={() => { setReviewing(!reviewing); setShown(false) }}>{reviewing ? 'Show all' : `Review (${due.length} due)`}</button>

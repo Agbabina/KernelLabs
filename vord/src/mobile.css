@@ -31,3 +31,8 @@
   .callout-actions button, .code-actions button, .code-actions select, .find-bar input, .tree-move { min-height: 40px; }
   input, select, textarea { font-size: 16px; }
 }
+
+.review-gate { position: fixed; inset: 0; z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; overflow: auto; text-align: center; background: var(--bg); color: var(--text); }
+.review-gate .answer { font-size: 20px; }
+.review-gate button, .pack-shelf button { min-height: 44px; padding: 0 16px; margin: 4px; text-transform: capitalize; }
+.pack-shelf { margin: 8px 0; }

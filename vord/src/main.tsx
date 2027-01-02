@@ -1,3 +1,4 @@
+import { ReviewGate } from './ui/ReviewGate'
 import { Tour } from './ui/Tour'
 import '@fontsource-variable/plus-jakarta-sans'
 import '@fontsource-variable/jetbrains-mono'
@@ -20,7 +21,7 @@ registerOffline()
 
 createRoot(document.getElementById('root')!).render(
   <>
-    <><App /><Tour /></>
+    <><App /><Tour /><ReviewGate /></>
     <MathAssist />
   </>
 )

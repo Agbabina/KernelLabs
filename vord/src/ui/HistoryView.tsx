@@ -1,3 +1,4 @@
+import { savedBackups } from '../study/autoBackup'
 import { useEffect, useState } from 'react'
 import { changesBetween, type Change } from '../history/diff'
 import { loadCommits, makeBackup, readBackup, restoreExtras, saveCommit, type Backup, type Commit } from '../history/store'
@@ -72,6 +73,10 @@ export function HistoryView({ notes, pipelines, onRestoreNote, onRestoreBackup }
         <p>Save versions of your notes, see what changed, and bring old ones back.</p>
         <div className="history-actions">
           <button type="button" onClick={() => void download().catch(fail)}>Download backup</button>
+          <button type="button" onClick={() => void savedBackups().then(([last]) => {
+            if (!last) return window.alert('No automatic backup yet.')
+            downloadFile(new File([last.json], `vord-auto-backup-${new Date(last.at).toISOString().slice(0, 10)}.json`, { type: 'application/json' }))
+          }).catch(fail)}>Download latest auto backup</button>
           <label>Restore from file
             <input type="file" accept="application/json,.json" onChange={(e) => {
               const file = e.target.files?.[0]
