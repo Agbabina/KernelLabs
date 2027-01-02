@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { ClipboardCopy } from 'lucide-react'
 import { ACCEPT, fileToHtml } from '../files/toHtml'
+import { tableToCards } from '../study/tableCards'
 import { FindBar } from './FindBar'
 import { noteMarkdown } from './noteMarkdown'
 import { Selection } from '@tiptap/pm/state'
@@ -239,6 +240,11 @@ export function Editor({ pageId, content, onChange, mathematics }: Props) {
         <button type="button" title="Bullet list" aria-label="Bullet list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
         <button type="button" title="Quote" aria-label="Quote" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>“ Quote</button>
         <button type="button" title="To-do list" aria-label="To-do list" disabled={!editor} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleTaskList().run()}>☑ To-dos</button>
+        <button type="button" title="Click inside a table first" onMouseDown={(e) => e.preventDefault()} onClick={() => {
+          if (!editor) return
+          const made = tableToCards(editor)
+          window.alert(made < 0 ? 'Click inside a table first.' : `Added ${made} flashcards. Find them in Study.`)
+        }}>Table → cards</button>
         <label className="import-file">Import<input type="file" accept={ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} /></label>
         <button type="button" title="Copy note as Markdown for an LLM" onClick={() => void copyNote()}><ClipboardCopy size={14} aria-hidden="true" /> {noteCopied ? 'Copied' : 'Copy for AI'}</button>
         <button type="button" className={typewriter ? 'toolbar-active' : undefined} title="Keep the writing line centred while you type" aria-label="Toggle typewriter mode" aria-pressed={typewriter} onClick={() => setTypewriter((value) => !value)}>⌖ Typewriter</button>

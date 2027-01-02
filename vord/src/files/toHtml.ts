@@ -1,4 +1,4 @@
-import { marked } from 'marked'
+import { markdownToHtml } from './markdown'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const math = (latex: string, block: boolean) =>
@@ -38,6 +38,5 @@ export async function fileToHtml(file: File): Promise<string> {
   const text = await file.text()
   if (ext === 'tex') return texToHtml(text)
   if (CODE[ext]) return `<pre><code class="language-${CODE[ext]}">${esc(text)}</code></pre>`
-  // Raw HTML in Markdown is shown as text rather than interpreted.
-  return marked.parse(text.replace(/<(?=[a-z!/])/gi, '&lt;'), { async: false })
+  return markdownToHtml(text)
 }

@@ -55,6 +55,7 @@ export interface MathTarget { type: 'inlineMath' | 'blockMath'; pos: number; lat
 
 import Highlight from '@tiptap/extension-highlight'
 import { Find } from './Find'
+import { MarkdownPaste } from './MarkdownPaste'
 
 export const createExtensions = (
   editMath: (target: MathTarget) => void,
@@ -63,6 +64,7 @@ export const createExtensions = (
   placeholder?: string,
 ) => [
   Find,
+  MarkdownPaste,
   Highlight.extend({ addKeyboardShortcuts() { return { 'Mod-Shift-m': () => this.editor.commands.toggleHighlight() } } }),
     Callout,
     ProblemBlock,
