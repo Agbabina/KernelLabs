@@ -39,6 +39,14 @@ jobs:
         run: |
           test -n "$KEYSTORE" || { echo "Add the ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/vord.jks"
+          # Drop a byte-order mark, line breaks and outer spaces picked up when pasting.
+          PASS="$(printf '%s' "$PASS" | sed 's/^\xEF\xBB\xBF//' | tr -d '\r\n' | sed 's/^ *//;s/ *$//')"
+          export PASS
+          if printf '%s' "$PASS" | LC_ALL=C grep -q '[^ -~]'; then
+            echo "ANDROID_KEYSTORE_PASSWORD has a character that is not plain English text. Type it again."; exit 1
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/vord.jks" -storepass:env PASS >/dev/null || {
+            echo "ANDROID_KEYSTORE_PASSWORD does not open this key."; exit 1; }
           TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1)"
           "$TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/aligned.apk"
